@@ -39,7 +39,6 @@ from ceo_gpt import CEOGPT
 # Sidebar - let user choose model, show total cost of current conversation, and let user clear the current conversation
 st.sidebar.title("ChatBot Settings")
 model_options = ["gpt-3.5-turbo", "gpt-4"]  # Add more models if needed
-st.sidebar.write("Choose a model:")
 
 selected_model = st.sidebar.selectbox("Select a model:", model_options)
 st.session_state.selected_model = selected_model
