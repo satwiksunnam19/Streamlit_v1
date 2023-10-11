@@ -121,8 +121,10 @@ def retrieve_and_display_data(user_id):
             st.write("CEO:", message)
 
 unique_id = str(uuid.uuid4())
+st.markdown("# Please Remeber your User ID and don't try to initiate with new ID everytime", unsafe_allow_html=True)
+
 st.title("CEO Chatbot")
-st.markdown("## Please Remeber your User ID and don't try to initiate with new ID everytime", unsafe_allow_html=True)
+
 st.markdown("## Enter 'q' to quit the conversation.", unsafe_allow_html=True)
 
 user_input = st.text_input("You:")
