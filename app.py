@@ -36,6 +36,27 @@ config = dict(
 )
 
 from ceo_gpt import CEOGPT
+# Sidebar - let user choose model, show total cost of current conversation, and let user clear the current conversation
+st.sidebar.title("ChatBot Settings")
+model_options = ["gpt-3.5-turbo", "gpt-4"]  # Add more models if needed
+st.sidebar.write("Choose a model:")
+
+selected_model = st.sidebar.selectbox("Select a model:", model_options)
+st.session_state.selected_model = selected_model
+
+counter_placeholder = st.sidebar.empty()
+
+# Map model names to OpenAI model IDs
+model_mapping = {
+    "gpt-3.5-turbo": "1",
+    "gpt-4": "2"  # Replace with actual model IDs
+}
+
+model_id = model_mapping[selected_model]
+
+# Initialize Streamlit session state variables
+if 'llm_convo' not in st.session_state:
+    st.session_state.llm_convo = ChatOpenAI(temperature=1.0, model=model_id, top_p=0.3, frequency_penalty=2, presence_penalty=2, max_tokens=60)
 
 if 'ceo_agent' not in st.session_state:
     st.session_state.ceo_agent = CEOGPT.from_llm(st.session_state.llm_convo, verbose=False, **config)
@@ -53,26 +74,6 @@ if 'agent_seeded' not in st.session_state:
     initial_response = re.sub(r"<END_OF_TURN>", "", initial_response)  # Remove <END_OF_TURN>
     st.session_state.conversation_history.append(("CEO", initial_response))  # Add the CEO's initial response
 
-# Sidebar - let user choose model, show total cost of current conversation, and let user clear the current conversation
-st.sidebar.title("ChatBot Settings")
-model_options = ["gpt-3.5-turbo", "gpt-4"]  # Add more models if needed
-st.sidebar.write("Choose a model:")
-
-selected_model = st.sidebar.selectbox("Select a model:", model_options)
-st.session_state.selected_model = selected_model
-
-# Map model names to OpenAI model IDs
-model_mapping = {
-    "gpt-3.5-turbo": "1",
-    "gpt-4": "2"  # Replace with actual model IDs
-}
-model_id = model_mapping[selected_model]
-
-# Initialize Streamlit session state variables
-if 'llm_convo' not in st.session_state:
-    st.session_state.llm_convo = ChatOpenAI(temperature=1.0, model=model_id, top_p=0.3, frequency_penalty=2, presence_penalty=2, max_tokens=60)
-
-model_id = model_mapping[selected_model]
 
 def initialize_database(user_id):
     conn = sqlite3.connect(f'mydatabase_{user_id}.db')
@@ -84,7 +85,6 @@ def initialize_database(user_id):
 
 # Input field for users to provide their identifier
 user_id = st.text_input("Enter Your User ID:")
-st.markdown("## Please remember your User ID and don't create new one everytime.", unsafe_allow_html=True)
 if user_id:
     # Initialize the user's database using the provided user ID
     initialize_database(user_id)
