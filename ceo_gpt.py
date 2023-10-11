@@ -147,10 +147,8 @@ class CustomPromptTemplateForTools(StringPromptTemplate):
 
 # Generate a random integer ID
 import numpy as np 
-class ChainBaseModel(Chain, BaseModel):
-    pass
 
-class CEOGPT(ChainBaseModel):
+class CEOGPT(Chain):
     """Controller Model for the CEO Agent"""
     conversation_history: List[str]=[]
     current_conversation_stage:str= "1"
