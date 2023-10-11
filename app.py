@@ -163,4 +163,4 @@ for role, message in st.session_state.conversation_history:
     if role == "You":
         st.write("You:", message)
     elif role == "CEO":
-        st.write("CEO:", message)
+        st.write(message)
