@@ -7,6 +7,7 @@ import sqlite3
 OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 from langchain.chat_models import ChatOpenAI
+unique_id = str(uuid.uuid4())
 
 conversation_stages = {
     "1": "Introduction : Start by introducing yourself and your company. Be polite and respectful while keeping the tone of the conversation friendly.",
@@ -80,7 +81,10 @@ def initialize_database(user_id):
     cursor.execute('CREATE TABLE IF NOT EXISTS conversations (id INTEGER PRIMARY KEY, role TEXT, message TEXT)')
     conn.commit()
     conn.close()
-
+def save_conversation_to_csv(conversation_history, unique_id):
+    filename = f"conversation_{unique_id}.csv"  # Append the unique_id to the filename
+    conversation_df = pd.DataFrame(conversation_history, columns=["Role", "Message"])
+    conversation_df.to_csv(filename, index=False)
 
 # Input field for users to provide their identifier
 user_id = st.text_input("Enter Your User ID:")
@@ -147,23 +151,12 @@ if st.button("Send"):
             st.session_state.conversation_history.append(("You", user_input))
             st.session_state.conversation_history.append(("CEO", ai_response))
 
-# Add a "Save to Database" button
-if st.button("Save to Database"):
-    if user_id:
-        save_conversation_to_database(user_id, st.session_state.conversation_history)
-        st.write(f"Saved to database: mydatabase_{user_id}.db")
-    else:
-        st.write("Please enter your User ID before saving.")
-
-# Add a button to retrieve and display the data
-if st.button("Retrieve Data from Database"):
-    if user_id:
-        retrieve_and_display_data(user_id)
-    else:
-        st.write("Please enter your User ID before retrieving data.")
 
 for role, message in st.session_state.conversation_history:
     if role == "You":
         st.write("You:", message)
     elif role == "CEO":
         st.write(message)
+
+if st.button("Save Conversation"):
+    save_conversation_to_csv(st.session_state.conversation_history, unique_id)
