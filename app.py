@@ -4,7 +4,7 @@ import re
 import uuid
 import pandas as pd 
 import sqlite3 
-OPENAI_API_KEY = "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"
+OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 from langchain.chat_models import ChatOpenAI
 
