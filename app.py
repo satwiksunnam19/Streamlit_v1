@@ -86,47 +86,8 @@ def save_conversation_to_csv(conversation_history, unique_id):
     conversation_df = pd.DataFrame(conversation_history, columns=["Role", "Message"])
     conversation_df.to_csv(filename, index=False)
 
-# Input field for users to provide their identifier
-user_id = st.text_input("Enter Your User ID:")
-if user_id:
-    # Initialize the user's database using the provided user ID
-    initialize_database(user_id)
-# Function to save the conversation to the user's database
-def save_conversation_to_database(user_id, conversation_history):
-    conn = sqlite3.connect(f'mydatabase_{user_id}.db')
-    cursor = conn.cursor()
-    
-    for role, message in conversation_history:
-        cursor.execute('INSERT INTO conversations (role, message) VALUES (?, ?)', (role, message))
-    
-    conn.commit()
-    conn.close()
-
-# Function to retrieve and display data from a user's database
-def retrieve_and_display_data(user_id):
-    conn = sqlite3.connect(f'mydatabase_{user_id}.db')
-    cursor = conn.cursor()
-    
-    # Execute an SQL query to retrieve data (adjust the query as needed)
-    cursor.execute('SELECT role, message FROM conversations')
-    
-    # Fetch the data
-    data = cursor.fetchall()
-    
-    conn.close()
-    
-    # Display the retrieved data
-    st.header(f"Retrieved Data from SQLite Database for User {user_id}")
-    for row in data:
-        role, message = row
-        if role == "You":
-            st.write("You:", message)
-        elif role == "CEO":
-            st.write("CEO:", message)
 
 unique_id = str(uuid.uuid4())
-
-st.markdown("Please Remeber your User ID and don't try to initiate with new ID everytime", unsafe_allow_html=True)
 
 st.title("CEO Chatbot")
 
