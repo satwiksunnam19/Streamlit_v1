@@ -7,7 +7,6 @@ import sqlite3
 OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 from langchain.chat_models import ChatOpenAI
-unique_id = str(uuid.uuid4())
 
 conversation_stages = {
     "1": "Introduction : Start by introducing yourself and your company. Be polite and respectful while keeping the tone of the conversation friendly.",
@@ -40,6 +39,7 @@ from ceo_gpt import CEOGPT
 # Sidebar - let user choose model, show total cost of current conversation, and let user clear the current conversation
 st.sidebar.title("ChatBot Settings")
 model_options = ["gpt-3.5-turbo", "gpt-4"]  # Add more models if needed
+st.sidebar.write("Choose a model:")
 
 selected_model = st.sidebar.selectbox("Select a model:", model_options)
 st.session_state.selected_model = selected_model
@@ -81,16 +81,49 @@ def initialize_database(user_id):
     cursor.execute('CREATE TABLE IF NOT EXISTS conversations (id INTEGER PRIMARY KEY, role TEXT, message TEXT)')
     conn.commit()
     conn.close()
-def save_conversation_to_csv(conversation_history, unique_id):
-    filename = f"conversation_{unique_id}.csv"  # Append the unique_id to the filename
-    conversation_df = pd.DataFrame(conversation_history, columns=["Role", "Message"])
-    conversation_df.to_csv(filename, index=False)
 
+
+# Input field for users to provide their identifier
+user_id = st.text_input("Enter Your User ID:")
+if user_id:
+    # Initialize the user's database using the provided user ID
+    initialize_database(user_id)
+# Function to save the conversation to the user's database
+def save_conversation_to_database(user_id, conversation_history):
+    conn = sqlite3.connect(f'mydatabase_{user_id}.db')
+    cursor = conn.cursor()
+    
+    for role, message in conversation_history:
+        cursor.execute('INSERT INTO conversations (role, message) VALUES (?, ?)', (role, message))
+    
+    conn.commit()
+    conn.close()
+
+# Function to retrieve and display data from a user's database
+def retrieve_and_display_data(user_id):
+    conn = sqlite3.connect(f'mydatabase_{user_id}.db')
+    cursor = conn.cursor()
+    
+    # Execute an SQL query to retrieve data (adjust the query as needed)
+    cursor.execute('SELECT role, message FROM conversations')
+    
+    # Fetch the data
+    data = cursor.fetchall()
+    
+    conn.close()
+    
+    # Display the retrieved data
+    st.header(f"Retrieved Data from SQLite Database for User {user_id}")
+    for row in data:
+        role, message = row
+        if role == "You":
+            st.write("You:", message)
+        elif role == "CEO":
+            st.write("CEO:", message)
 
 unique_id = str(uuid.uuid4())
 
 st.title("CEO Chatbot")
-
 st.markdown("## Enter 'q' to quit the conversation.", unsafe_allow_html=True)
 
 user_input = st.text_input("You:")
@@ -112,12 +145,23 @@ if st.button("Send"):
             st.session_state.conversation_history.append(("You", user_input))
             st.session_state.conversation_history.append(("CEO", ai_response))
 
+# Add a "Save to Database" button
+if st.button("Save to Database"):
+    if user_id:
+        save_conversation_to_database(user_id, st.session_state.conversation_history)
+        st.write(f"Saved to database: mydatabase_{user_id}.db")
+    else:
+        st.write("Please enter your User ID before saving.")
+
+# Add a button to retrieve and display the data
+if st.button("Retrieve Data from Database"):
+    if user_id:
+        retrieve_and_display_data(user_id)
+    else:
+        st.write("Please enter your User ID before retrieving data.")
 
 for role, message in st.session_state.conversation_history:
     if role == "You":
         st.write("You:", message)
     elif role == "CEO":
-        st.write(message)
-
-if st.button("Save Conversation"):
-    save_conversation_to_csv(st.session_state.conversation_history, unique_id)
+        st.write("CEO:", message)
