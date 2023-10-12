@@ -1,7 +1,7 @@
 import os
 import re
 
-OPENAI_API_KEY = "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"
+OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 
 from typing import Dict, List, Any, Union, Callable
