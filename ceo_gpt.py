@@ -61,6 +61,24 @@ class StageAnalyzerChain(LLMChain):
             prompt=prompt,
             verbose=verbose,
         )
+import requests
+
+# Define the URL of the text file you want to download
+text_file_url = "https://github.com/satwiksunnam19/about_data-/raw/main/about_company_and_product.txt"
+
+# Download the text file
+response = requests.get(text_file_url)
+
+if response.status_code == 200:
+    # Content has been successfully downloaded
+    text_content = response.text
+    #file_path = "about_company_and_product_2.txt"
+
+    # Save the text content to the text file
+    #with open(file_path, "w", encoding="utf-8") as file:
+    #    file.write(text_content)
+
+
 class FeedbackConversationChain(LLMChain):
   """Chain to get the next utterance by the CEO for the conversation"""
   @classmethod
@@ -73,6 +91,8 @@ class FeedbackConversationChain(LLMChain):
     You means of contacting the prospect is {conversation_type}
     {ceo_name} have the conversation style {conversation_style}
     REMEMBER : This is most important stuff you need to follow NEVER SPEAK THE USER Name twice or repeatedly.
+    REMEMBER: when the user asks about the company or product related questions you can have an acess to the text file which has the related content {about_company_and_product} and don't use your own ideas to tell about company.
+    REMEMBER : You're never going to hallucinate and stay very cean with the user and also never give misleading information.
     If you're asked about where you've got the user contact info, say that you're a CEO of a {company_name} and you've got the user's contact info from there records as you're using there app.
     Understand the user issue and try to provide the corresponding answer, but never try to produce the same message in your answer 
     Never appreciate the user before taking the feedback.
@@ -92,6 +112,10 @@ class FeedbackConversationChain(LLMChain):
     {conversation_history}
     {ceo_name}:
      """
+    
+    #with open("about_company_and_product.txt", "r") as file:
+    #    about_company_and_product_content = file.read()
+    ceo_inception_prompt = ceo_inception_prompt.replace("{about_company_and_product}", text_content)
     prompt=PromptTemplate(
         template=ceo_inception_prompt,
         input_variables=["ceo_name","company_name","company_business","conversation_purpose","conversation_type","conversation_stage","conversation_history","conversation_style"],
@@ -101,6 +125,7 @@ class FeedbackConversationChain(LLMChain):
         prompt=prompt,
         verbose=verbose,
     )
+
 conversation_stages={
         "1": "Introduction : Start by the introducing yourself and your company. Be polite and respectful while keeping the tone of the conversation friendly.",
         "2": "Leaving_Analysis : Discuss about the reason or issues why the customer is not using the app.",
@@ -116,9 +141,9 @@ verbose = True
 
 stop_conditions = ["Thanks"]
 
-llm_analyzer = ChatOpenAI(temperature=0.9,model='gpt-4')
+llm_analyzer = ChatOpenAI(temperature=0.9,model='gpt-3.5-turbo')
 
-llm_convo=ChatOpenAI(temperature=1.0,model='gpt-4-32k',top_p=0.3,frequency_penalty=2, presence_penalty=2,max_tokens=60,stop=stop_conditions)
+llm_convo=ChatOpenAI(temperature=1.0,model='gpt-4',top_p=0.3,frequency_penalty=2, presence_penalty=2,max_tokens=60,stop=stop_conditions)
 
 stage_analyzer_chain = StageAnalyzerChain.from_llm(llm_analyzer, verbose=verbose)
 
@@ -127,23 +152,40 @@ feedback_conversation_utterance_chain = FeedbackConversationChain.from_llm(
 )
 
 
-class CustomPromptTemplateForTools(StringPromptTemplate):
-    template: str
-    tools_getter: Callable
+# Set up a knowledge base
+def setup_knowledge_base(product_catalog: str = None):
+    """
+    We assume that the product knowledge base is simply a text file.
+    """
+    # load product catalog
+    with open(product_catalog, "r") as f:
+        product_catalog = f.read()
 
-    def format(self, **kwargs) -> str:
-        intermediate_steps = kwargs.pop("intermediate_steps")
-        thoughts = ""
-        for action, observation in intermediate_steps:
-            thoughts += action.log
-            thoughts += f"\nObservation: {observation}\nThought: "
-        kwargs["agent_scratchpad"] = thoughts
-        tools = self.tools_getter(kwargs["input"])
-        kwargs["tools"] = "\n".join(
-            [f"{tool.name}: {tool.description}" for tool in tools]
+    text_splitter = CharacterTextSplitter(chunk_size=10, chunk_overlap=0)
+    texts = text_splitter.split_text(product_catalog)
+
+    llm = OpenAI(temperature=0)
+    embeddings = OpenAIEmbeddings()
+    docsearch = Chroma.from_texts(
+        texts, embeddings, collection_name="product-knowledge-base"
+    )
+
+    knowledge_base = RetrievalQA.from_chain_type(
+        llm=llm, chain_type="stuff", retriever=docsearch.as_retriever()
+    )
+    return knowledge_base
+
+def get_tools(product_catalog):
+    knowledge_base = setup_knowledge_base(product_catalog)
+    tools = [
+        Tool(
+            name="ProductSearch",
+            func=knowledge_base.run,
+            description="useful for when you need to answer questions about product information",
         )
-        kwargs["tool_names"] = ", ".join([tool.name for tool in tools])
-        return self.template.format(**kwargs)
+    ]
+
+    return tools
 
 # Generate a random integer ID
 import numpy as np 
