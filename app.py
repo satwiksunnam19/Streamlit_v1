@@ -7,7 +7,7 @@ import sqlite3
 from gcloud import storage
 from oauth2client.service_account import ServiceAccountCredentials
 from langchain.chat_models import ChatOpenAI
-
+import datetime 
 OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 
@@ -144,8 +144,10 @@ if st.button("Send"):
 
 if st.button("Save to Cloud"):
     if user_id:
+        current_datetime = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
+        modified_user_id = f"{user_id}_{current_datetime}"
         # Save the conversation to a CSV file
-        csv_filename = save_conversation_to_csv(user_id, st.session_state.conversation_history)
+        csv_filename = save_conversation_to_csv(modified_user_id, st.session_state.conversation_history)
         st.write(f"Saved to CSV file: {csv_filename}")
         bucket_name = 'chat-saves'
         destination_blob_name = f'conversations/{csv_filename}'  # Modify the destination as needed
