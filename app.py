@@ -56,7 +56,7 @@ model_id = model_mapping[selected_model]
 
 # Initialize Streamlit session state variables
 if 'llm_convo' not in st.session_state:
-    st.session_state.llm_convo = ChatOpenAI(temperature=1.0, model=model_id, top_p=0.3, frequency_penalty=2, presence_penalty=2, max_tokens=60)
+    st.session_state.llm_convo = ChatOpenAI(temperature=1.0, model=model_id, top_p=0.3, frequency_penalty=2, presence_penalty=2)
 
 if 'ceo_agent' not in st.session_state:
     st.session_state.ceo_agent = CEOGPT.from_llm(st.session_state.llm_convo, verbose=False, **config)
