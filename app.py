@@ -37,7 +37,7 @@ config = dict(
 
 from ceo_gpt import CEOGPT
 # Sidebar - let user choose model, show total cost of current conversation, and let user clear the current conversation
-st.sidebar.title("ChatBot Settings")
+st.sidebar.title("Settings")
 model_options = ["gpt-3.5-turbo", "gpt-4"]  # Add more models if needed
 st.sidebar.write("Choose a model:")
 
@@ -123,7 +123,7 @@ def retrieve_and_display_data(user_id):
 
 unique_id = str(uuid.uuid4())
 
-st.title("CEO Chatbot")
+st.title("Chat with CEO")
 st.markdown("## Enter 'q' to quit the conversation.", unsafe_allow_html=True)
 
 user_input = st.text_input("You:")
