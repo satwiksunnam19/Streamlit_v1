@@ -9,7 +9,7 @@ os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 from langchain.chat_models import ChatOpenAI
 
 conversation_stages = {
-    "1": "Introduction : Start by introducing yourself and your company. Be polite and respectful while keeping the tone of the conversation friendly.",
+    "1": "Introduction : Start by introducing yourself and your company and also determine yourself a conversation tone and make the customer engaging",
     "2": "Leaving_Analysis : Discuss the reasons or issues why the customer is not using the app.",
     "3": "Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes.",
     "4": "Getting Feedback : Get feedback from the user, which can be about any issues they faced while using the app.",
@@ -29,7 +29,7 @@ config = dict(
     conversation_style="Emoji Enthusiast, Positive Vibes, Active Listener, Authenticity Champion, Empathy Advocate, Clarity Seeker",
     conversation_stage=conversation_stages.get(
         "1",
-        "Introduction: Start the conversation by introducing yourself and your company. Be polite and respectful while keeping the tone of the conversation professional.",
+        "Introduction: Start the conversation by introducing yourself and your company and also determine yourself a conversation tone and make the customer engaging",
     ),
     use_tools=False,
     product_catalog="about_company_and_product.txt",
