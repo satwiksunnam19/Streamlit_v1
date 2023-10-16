@@ -4,9 +4,12 @@ import re
 import uuid
 import pandas as pd 
 import sqlite3 
+from gcloud import storage
+from oauth2client.service_account import ServiceAccountCredentials
+from langchain.chat_models import ChatOpenAI
+
 OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
-from langchain.chat_models import ChatOpenAI
 
 conversation_stages = {
     "1": "Introduction : Start by introducing yourself and your company and also determine yourself a conversation tone and make the customer engaging",
@@ -17,6 +20,30 @@ conversation_stages = {
     "6": "Need_Clarity : If the user's issue is not clear and understandable, ask the user to clarify the issue.",
     "7": "Escaping_User: If the user is not giving feedback and trying to deviate from the feedback, try to nudge the user once to get feedback.",
 }
+credentials_dict= {
+    "type": "service_account",
+    "project_id": "round-logic-390012",
+    "private_key_id": "b4492859ae8a742390b5f8c9a78628b58e2c26f1",
+    "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDEbSNCSwXG7Ko3\n1ZTi+5kb4e89U1rB1ML6wBheDPc8VYRhq7p4aMfZhykCEsFcpD6KUVJIqjCGKvz7\nhfdVToXnNyriQnCYqwrecMkEgmFXlaxEWgdj4JI0dXWyWMPeHjgkhuaXd2Z286zS\nNiqX2jYhv0Mk6OXA6YvIDmFK+71Y0f4h+fNZij7ZGuBuUO3EcLz5/Trny+Vxdm3e\nU0zG6dlhSX/oFgfWPwQWPKA1FwOStUCQ0+Kfda8xDZqKMhiiyl+CDnubgAXnWjuO\n+YDQyutS3viZMikh5X+PdbUME8v4Dw4rE03oWNiy2tgttwfIrZHBoBscGZXg22P4\nE68yU7gTAgMBAAECggEAMbEYd+dp1Tq/DzP5n/idccfVEbMaJSoRj4T0RSrLixhp\nTpo2qMp9MIM4dR1QjILCjZRoGBjyAKc0a98mxI6CYo16zFWZjY3LyJ1IxVrEjHdB\nZuNNtk80PZAvj8hT+Me1VUxJXq0mn1Yi9OUeHl9mTWBI+Lfwk76hjaFRrLoF20eH\nKNqwIkKtlnXeI8lS/vnktqMkECFJ6kK90v89aopPRvXHCns6HGxYfKQF/CtlsgHV\nilSBhVXJnnzQnDGlKnf7w4ZyQQirUq+4vGD6/R9DT63w1nB5grNRHNNAJRv4H3jv\nwM8s0f8pHbJ3Wy5JwLxzdHH56vLGXEV+1JBJ2nQdxQKBgQDgh8XiRMbnnSM7Gq0S\nWebbuSlf1dunRM08rRLlGAv2dIKXh954Fjs9PxdFg3GBX1p94GeXO3exx3VD5gCc\nexFhOHJ04CCo80PAARjap7WK5pAxj+Iid1gtGs7zEyjiRm5uPi0AQ4krz0xlf7RD\n0cPIfeqKRJ9r8zdbaKozVbZBZwKBgQDf9PtgTPpfu3Rj3vhkD+0dXRYd3NMVEgXv\njNB0Ahi93uMeMsVQXwQ/wdZnXC8KnwPGNv8HwTvuYmaUP/aifC5mtpZLIIatbtNg\n2Q4juxhZm1wKc9tRX6TVYiPZ+Cy5umGlZy8M5+Dh4EQrXUTUbImqH0Ey2uEAjdc/\ntLkJL/EMdQKBgQDEVLSp5+3tNTBLTEYuF8KQOtZ84GmTV8wG1GgDPwWm2bYffkT/\nyKDAK1zUAd3MfG6KRyEN0ogVQg29825xZgOKeWtL23dzhFOnns321FMgQ/+t9tyL\nusO1nQ186zICugdyCpga9PMLBdcNoZ8k9lU2CTR+9wZXxHKRUXISNU6K3QKBgBK9\ngTtxtZHFMdwZkFdvLbxDSdJ94/vjYjPFaLwMYN2ihQbF4NT03nonUjWb9SPCYqJ3\nf6e6d7Ve7o6BO7YlBgz6QmFO+3YPzAhSoWhEA6mb4nvNbhDFHBnu+GkI51UzT3Bz\nzfAahyrfhVTLnTLZUju2GdKTljhhph1ilgk6xcTxAoGBAKoAYD7wkSQK7mPpUTQ6\ntOydVcVH1G4Et49oYmdkIxHKqd+KWvDVWz87HY3ZQJmHPebVC8Slx7xTtl97emZr\nYoqeMr1o9fiZw9tmTiqtNGGaSuoupwfMn8ovyI+6CYenb6gGkSH5HsXKpLz4Y0JI\nZ0cKh4l1HztcB17Ce/aXCTfU\n-----END PRIVATE KEY-----\n",
+    "client_email": "gcs-file-upload@round-logic-390012.iam.gserviceaccount.com",
+    "client_id": "118055850177887620412",
+    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+    "token_uri": "https://oauth2.googleapis.com/token",
+    "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+    "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/gcs-file-upload%40round-logic-390012.iam.gserviceaccount.com",
+    "universe_domain": "googleapis.com"
+  }
+  
+credentials = ServiceAccountCredentials.from_json_keyfile_dict(credentials_dict)
+
+# Create a Google Cloud Storage client
+client = storage.Client(credentials=credentials, project='round-logic-390012') 
+
+# Function to upload a file to Google Cloud Storage
+def upload_to_google_cloud_storage(bucket_name, source_file_name, destination_blob_name):
+    bucket = client.get_bucket(bucket_name)
+    blob = bucket.blob(destination_blob_name)
+    blob.upload_from_filename(source_file_name)
 
 # Agent characteristics - can be modified
 config = dict(
@@ -75,53 +102,23 @@ if 'agent_seeded' not in st.session_state:
     st.session_state.conversation_history.append(("CEO", initial_response))  # Add the CEO's initial response
 
 
-def initialize_database(user_id):
-    conn = sqlite3.connect(f'mydatabase_{user_id}.db')
-    cursor = conn.cursor()
-    cursor.execute('CREATE TABLE IF NOT EXISTS conversations (id INTEGER PRIMARY KEY, role TEXT, message TEXT)')
-    conn.commit()
-    conn.close()
-
+def save_conversation_to_csv(user_id, conversation_history):
+    data = {"Role": [], "Message": []}
+    
+    for role, message in conversation_history:
+        data["Role"].append(role)
+        data["Message"].append(message)
+    
+    df = pd.DataFrame(data)
+    
+    # Save the DataFrame to a CSV file
+    csv_filename = f"conversation_{user_id}.csv"
+    df.to_csv(csv_filename, index=False)
+    
+    return csv_filename
 
 # Input field for users to provide their identifier
 user_id = st.text_input("Enter Your User ID:")
-if user_id:
-    # Initialize the user's database using the provided user ID
-    initialize_database(user_id)
-# Function to save the conversation to the user's database
-def save_conversation_to_database(user_id, conversation_history):
-    conn = sqlite3.connect(f'mydatabase_{user_id}.db')
-    cursor = conn.cursor()
-    
-    for role, message in conversation_history:
-        cursor.execute('INSERT INTO conversations (role, message) VALUES (?, ?)', (role, message))
-    
-    conn.commit()
-    conn.close()
-
-# Function to retrieve and display data from a user's database
-def retrieve_and_display_data(user_id):
-    conn = sqlite3.connect(f'mydatabase_{user_id}.db')
-    cursor = conn.cursor()
-    
-    # Execute an SQL query to retrieve data (adjust the query as needed)
-    cursor.execute('SELECT role, message FROM conversations')
-    
-    # Fetch the data
-    data = cursor.fetchall()
-    
-    conn.close()
-    
-    # Display the retrieved data
-    st.header(f"Retrieved Data from SQLite Database for User {user_id}")
-    for row in data:
-        role, message = row
-        if role == "You":
-            st.write("You:", message)
-        elif role == "CEO":
-            st.write("CEO:", message)
-
-unique_id = str(uuid.uuid4())
 
 st.title("Chat with CEO")
 st.markdown("## Enter 'q' to quit the conversation.", unsafe_allow_html=True)
@@ -145,20 +142,17 @@ if st.button("Send"):
             st.session_state.conversation_history.append(("You", user_input))
             st.session_state.conversation_history.append(("CEO", ai_response))
 
-# Add a "Save to Database" button
-if st.button("Save to Database"):
+if st.button("Save to Cloud"):
     if user_id:
-        save_conversation_to_database(user_id, st.session_state.conversation_history)
-        st.write(f"Saved to database: mydatabase_{user_id}.db")
+        # Save the conversation to a CSV file
+        csv_filename = save_conversation_to_csv(user_id, st.session_state.conversation_history)
+        st.write(f"Saved to CSV file: {csv_filename}")
+        bucket_name = 'chat-saves'
+        destination_blob_name = f'conversations/{csv_filename}'  # Modify the destination as needed
+        upload_to_google_cloud_storage(bucket_name, csv_filename, destination_blob_name)
+        st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
     else:
         st.write("Please enter your User ID before saving.")
-
-# Add a button to retrieve and display the data
-if st.button("Retrieve Data from Database"):
-    if user_id:
-        retrieve_and_display_data(user_id)
-    else:
-        st.write("Please enter your User ID before retrieving data.")
 
 for role, message in st.session_state.conversation_history:
     if role == "You":
