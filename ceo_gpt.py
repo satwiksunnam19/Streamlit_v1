@@ -144,11 +144,9 @@ conversation_stages={
 # test the intermediate chains
 verbose = True
 
-stop_conditions = ["Thanks"]
-
 llm_analyzer = ChatOpenAI(temperature=0.9,model='gpt-3.5-turbo')
 
-llm_convo=ChatOpenAI(temperature=1.0,model='gpt-4',top_p=0.3,frequency_penalty=2, presence_penalty=2,max_tokens=60,stop=stop_conditions)
+llm_convo=ChatOpenAI(temperature=1.0,model='gpt-4',top_p=0.3,frequency_penalty=2, presence_penalty=2)
 
 stage_analyzer_chain = StageAnalyzerChain.from_llm(llm_analyzer, verbose=verbose)
 
