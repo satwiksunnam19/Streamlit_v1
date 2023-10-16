@@ -1,25 +1,15 @@
 import streamlit as st
 import os 
 import re 
-import uuid
 import pandas as pd 
-import sqlite3 
 from gcloud import storage
+from io import StringIO
 from oauth2client.service_account import ServiceAccountCredentials
-from langchain.chat_models import ChatOpenAI
-import datetime 
 OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
+from langchain.chat_models import ChatOpenAI
 
-conversation_stages = {
-    "1": "Introduction : Start by introducing yourself and your company and also determine yourself a conversation tone and make the customer engaging",
-    "2": "Leaving_Analysis : Discuss the reasons or issues why the customer is not using the app.",
-    "3": "Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes.",
-    "4": "Getting Feedback : Get feedback from the user, which can be about any issues they faced while using the app.",
-    "5": "Close: Thank the user by proposing a possible next step. This could be a resolution to the problem or issue faced by the user. Ensure to summarize what has been discussed and reiterate the issues faced by the user.",
-    "6": "Need_Clarity : If the user's issue is not clear and understandable, ask the user to clarify the issue.",
-    "7": "Escaping_User: If the user is not giving feedback and trying to deviate from the feedback, try to nudge the user once to get feedback.",
-}
+
 credentials_dict= {
     "type": "service_account",
     "project_id": "round-logic-390012",
@@ -44,6 +34,33 @@ def upload_to_google_cloud_storage(bucket_name, source_file_name, destination_bl
     bucket = client.get_bucket(bucket_name)
     blob = bucket.blob(destination_blob_name)
     blob.upload_from_filename(source_file_name)
+
+
+def list_csv_files_with_user_id(user_id):
+    client = storage.Client(credentials=credentials, project='round-logic-390012')
+    bucket = client.get_bucket('chat-saves')
+    blobs = list(bucket.list_blobs(prefix='conversations/'))
+    
+    csv_files = [blob.name for blob in blobs if re.match(r'conversations/conversation_' + user_id + r'_\d+\.csv', blob.name)]
+    
+    return csv_files
+
+# Function to read CSV data from Google Cloud Storage
+def read_csv_from_google_cloud_storage(bucket_name, source_blob_name):
+    bucket = client.get_bucket(bucket_name)
+    blob = bucket.blob(source_blob_name)
+    content = blob.download_as_string()
+    return content.decode("utf-8")
+
+conversation_stages = {
+    "1": "Introduction : Start by introducing yourself and your company and also determine yourself a conversation tone and make the customer engaging",
+    "2": "Leaving_Analysis : Discuss the reasons or issues why the customer is not using the app.",
+    "3": "Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes.",
+    "4": "Getting Feedback : Get feedback from the user, which can be about any issues they faced while using the app.",
+    "5": "Close: Thank the user by proposing a possible next step. This could be a resolution to the problem or issue faced by the user. Ensure to summarize what has been discussed and reiterate the issues faced by the user.",
+    "6": "Need_Clarity : If the user's issue is not clear and understandable, ask the user to clarify the issue.",
+    "7": "Escaping_User: If the user is not giving feedback and trying to deviate from the feedback, try to nudge the user once to get feedback.",
+}
 
 # Agent characteristics - can be modified
 config = dict(
@@ -96,11 +113,10 @@ if 'agent_seeded' not in st.session_state:
     ceo_agent = st.session_state.ceo_agent
     ceo_agent.seed_agent()
     ceo_agent.step()
-    st.session_state.agent_seeded = True  # Mark the agent as seeded
+    st.session_state.agent_seeded = False  # Mark the agent as seeded
     initial_response = ceo_agent.conversation_history[-1]
     initial_response = re.sub(r"<END_OF_TURN>", "", initial_response)  # Remove <END_OF_TURN>
     st.session_state.conversation_history.append(("CEO", initial_response))  # Add the CEO's initial response
-
 
 def save_conversation_to_csv(user_id, conversation_history):
     data = {"Role": [], "Message": []}
@@ -144,10 +160,8 @@ if st.button("Send"):
 
 if st.button("Save to Cloud"):
     if user_id:
-        current_datetime = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
-        modified_user_id = f"{user_id}_{current_datetime}"
         # Save the conversation to a CSV file
-        csv_filename = save_conversation_to_csv(modified_user_id, st.session_state.conversation_history)
+        csv_filename = save_conversation_to_csv(user_id, st.session_state.conversation_history)
         st.write(f"Saved to CSV file: {csv_filename}")
         bucket_name = 'chat-saves'
         destination_blob_name = f'conversations/{csv_filename}'  # Modify the destination as needed
@@ -155,6 +169,27 @@ if st.button("Save to Cloud"):
         st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
     else:
         st.write("Please enter your User ID before saving.")
+
+# Your Streamlit "Read and Append from Cloud" button code here
+if st.button("Read and Append from Cloud"):
+    if user_id:
+        # List CSV files with the user's ID
+        csv_files = list_csv_files_with_user_id(user_id)
+        
+        for csv_file in csv_files:
+            # Read CSV data directly from Google Cloud Storage
+            csv_data = read_csv_from_google_cloud_storage('chat-saves', csv_file)
+            
+            # Create a DataFrame from the CSV data
+            df = pd.read_csv(StringIO(csv_data))
+            
+            # Append CSV data to the conversation history
+            conversation_data = df[["Role", "Message"]].values.tolist()
+            st.session_state.conversation_history.extend(conversation_data)
+            
+            st.write(f"Appended data from {csv_file} to the conversation history.")
+    else:
+        st.write("Please enter your User ID before reading and appending.")
 
 for role, message in st.session_state.conversation_history:
     if role == "You":
