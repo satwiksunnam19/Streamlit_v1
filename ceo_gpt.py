@@ -39,7 +39,7 @@ class StageAnalyzerChain(LLMChain):
         Now determine what should be the next immediate conversation stage for the CEO in the feedback conversation by selecting ony from the following options:
         1. Introduction : Start by the introducing yourself and your company. Be polite and respectful while keeping the tone of the conversation friendly.
         2. Leaving_Analysis : Discuss about the reason or issues why the customer is not using the app.
-        3. Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes.
+        3. Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes, ask the questions in shorter way.
         4. Getting Feedback : Get the feedback from the user, the feedback can be anything related to issue faced by user while using the app.
         5. Close: Thanks the user by proposing a possible next step .This could be resolution to the problem or issue faced by user. Ensure to summarize what has been discussed and reiterate the issues faced by user.
         6: Escaping_User: IF THE USER IS NOT GIVING FEEDBACK OR TRYING TO GET OUT OF THE CONVERSATION , TRY TO NUDGE THE USER TO GIVE THE FEEDBACK NOW IN A GOOD WAY, NOT HURTING THE USER
@@ -140,7 +140,7 @@ class FeedbackConversationChain(LLMChain):
 conversation_stages={
         "1": "Introduction : Start by the introducing yourself and your company. Be polite and respectful while keeping the tone of the conversation friendly.",
         "2": "Leaving_Analysis : Discuss about the reason or issues why the customer is not using the app.",
-        "3": "Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes.",
+        "3": "Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes, ask the questions in shorter way.",
         "4": "Getting Feedback : Get the feedback from the user, the feedback can be anything related to issue faced by user while using the app and if you feel the reason is potential for stoping the app usage, leave it.",
         "5": "Close: Thanks the user by proposing a possible next step .This could be resolution to the problem or issue faced by user. Ensure to summarize what has been discussed and reiterate the issues faced by user." ,
         "6": "Need_Clarity :if the user issue is not clear and understandable please ask user to get the clear issue he's facing",
@@ -213,7 +213,7 @@ class CEOGPT(Chain):
     conversation_stage_dict={
         "1": "Introduction : Start by the introducing yourself and your company. Be polite and respectful while keeping the tone of the conversation friendly.",
         "2": "Leaving_Analysis : Discuss about the reason or issues why the customer is not using the app.",
-        "3": "Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes.",
+        "3": "Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes, ask the questions in shorter way.",
         "4": "Getting Feedback : Get the feedback from the user, the feedback can be anything related to issue faced by user while using the app.",
         "5": "Close: Thanks the user by proposing a possible next step .This could be resolution to the problem or issue faced by user. Ensure to summarize what has been discussed and reiterate the issues faced by user." ,
         "6": "Need_Clarity : if the user issue is not clear and understandable please ask user to get the clear issue he's facing",
