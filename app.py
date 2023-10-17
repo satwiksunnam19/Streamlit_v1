@@ -55,7 +55,7 @@ def read_csv_from_google_cloud_storage(bucket_name, source_blob_name):
 conversation_stages = {
     "1": "Introduction : Start by introducing yourself and your company and also determine yourself a conversation tone and make the customer engaging",
     "2": "Leaving_Analysis : Discuss the reasons or issues why the customer is not using the app.",
-    "3": "Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes.",
+    "3": "Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes, ask the questions in shorter way.",
     "4": "Getting Feedback : Get feedback from the user, which can be about any issues they faced while using the app which stopped them from using app.",
     "5": "Close: Thank the user by proposing a possible next step.",
     "6": "Need_Clarity : If the user's issue is not clear and understandable, ask the user to clarify the issue.",
