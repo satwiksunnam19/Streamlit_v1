@@ -55,7 +55,7 @@ def read_csv_from_google_cloud_storage(bucket_name, source_blob_name):
 conversation_stages = {
     "1": "Introduction : Start by introducing yourself and your company and also determine yourself a conversation tone and make the customer engaging",
     "2": "Leaving_Analysis : Discuss the reasons or issues why the customer is not using the app.",
-    "3": "Need_Analysis : Ask open-ended questions to uncover the reasons why the customer is not using the app. Listen carefully to their responses and take notes, ask the questions in shorter way.",
+    "3": "Need_Analysis : Ask open-ended questions to uncover the reasons about the issues customer is facing. Listen carefully to their responses and take notes.",
     "4": "Getting Feedback : Get feedback from the user, which can be about any issues they faced while using the app which stopped them from using app.",
     "5": "Close: Thank the user by proposing a possible next step.",
     "6": "Need_Clarity : If the user's issue is not clear and understandable, ask the user to clarify the issue.",
@@ -81,7 +81,7 @@ config = dict(
     product_catalog="about_company_and_product.txt",
 )
 
-from ceo_gpt import CEOGPT
+from ceo_gpt_v2 import CEOGPT
 # Sidebar - let user choose model, show total cost of current conversation, and let user clear the current conversation
 st.sidebar.title("Settings")
 model_options = ["gpt-3.5-turbo", "gpt-4"]  # Add more models if needed
@@ -102,7 +102,7 @@ model_id = model_mapping[selected_model]
 
 # Initialize Streamlit session state variables
 if 'llm_convo' not in st.session_state:
-    st.session_state.llm_convo = ChatOpenAI(temperature=1.0, model=model_id, top_p=0.3, frequency_penalty=2, presence_penalty=2, max_tokens=60)
+    st.session_state.llm_convo = ChatOpenAI(temperature=0, model=model_id, top_p=0.3, frequency_penalty=2, presence_penalty=2, max_tokens=10)
 
 if 'ceo_agent' not in st.session_state:
     st.session_state.ceo_agent = CEOGPT.from_llm(st.session_state.llm_convo, verbose=False, **config)
@@ -177,4 +177,8 @@ for role, message in st.session_state.conversation_history:
     if role == "You":
         st.write("You:", message)
     elif role == "CEO":
+        message = re.sub(rf'{re.escape(config["ceo_name"])}:', '', message)
         st.write(message)
+
+
+
