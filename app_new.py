@@ -133,6 +133,7 @@ ceo_system_gpt_4 = """
     Formatting Instructions:
         1. Ensure responses convey essential information concisely.
         2. Keep the conversation tone friendly and interactive.
+        3. Never put the response in quotes " ".
 """
 
 # analyser_system = """
