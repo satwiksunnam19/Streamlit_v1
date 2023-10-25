@@ -219,7 +219,7 @@ def ceo_response(assitant_input, conversation):
     global total_input_tokens
     total_input_tokens += num_tokens_from_string(ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input)+"Only give the CEO response")
     completion = chat_completion(ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input), "Only give the CEO response")
-    print(assitant_input, conversation, ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input))
+    #print(assitant_input, conversation, ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input))
     return completion.choices[0].message["content"]
 
 
@@ -259,7 +259,7 @@ def chat(prompt):
     conversation.append(customer_dialogue(prompt))
     assitant_input = conversation_analyser("\n".join(conversation))
     # total_output_tokens += num_tokens_from_string(assitant_input)
-    print("ANALYSIS :- ", assitant_input)
+    #print("ANALYSIS :- ", assitant_input)
     # analysis.append(assitant_input)
     ceo_resp = ceo_response(assitant_input, "\n".join(conversation))
     # total_output_tokens += num_tokens_from_string(ceo_resp)
@@ -319,7 +319,7 @@ if prompt := st.chat_input("What is up?"):
         message_placeholder.markdown(response)
     # Add assistant response to chat history
     st.session_state.messages.append({"role": "assistant", "content": response})
-    print(st.session_state.messages)
+    #print(st.session_state.messages)
 if st.button("Save to Cloud"):
     if user_id:
         # Save the conversation to a CSV file
