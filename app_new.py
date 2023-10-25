@@ -201,8 +201,8 @@ def customer_dialogue(dialogue):
 def chat_completion(system, user):
     # gpt-3.5-turbo
     completion = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
-            temperature=0.4,
+            model="gpt-4",
+            temperature=1,
             messages=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": user}
