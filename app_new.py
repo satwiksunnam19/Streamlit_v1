@@ -278,7 +278,7 @@ st.title("Chat with our CEO")
 
 # Initialize chat history
 if "messages" not in st.session_state:
-    st.session_state.messages = [{"role": "assitant", "content": "Hi Shubham, this is Anamika, I am the CEO of Kluster, hope you are doing well, I noticed you have not been using the app for a month now, may i know the reason?"}]
+    st.session_state.messages = [{"role": "assitant", "content": "Hi, this is Anamika, I am the CEO of Kluster, hope you are doing well, I noticed you have not been using the app for a month now, may i know the reason?"}]
 
 # Display chat messages from history on app rerun
 for message in st.session_state.messages:
