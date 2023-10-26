@@ -115,8 +115,6 @@ ceo_system_gpt_4 = """
 
     Conversation Analysis:
         {assitant_input}
-
-    RESPOND WITH <END_OF_CONVERSATION> IF NEXT MESSAGE IS NOT NEEDED
     
     STRICT INSTRUCTIONS : 
           1. MAXIMUM WORD LIMIT of the response is mentioned in the Conversation Analysis(a number), STRICTLY STICK TO THAT NUMBER AND NEVER GO BEYOND THAT.
