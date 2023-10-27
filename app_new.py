@@ -253,6 +253,7 @@ def ceo_response(assitant_input, conversation):
 
 conversation = ["Hi, this is Anamika, I am the CEO of Kluster, hope you are doing well, I noticed you have not been using the app for a month now, may i know the reason?"]
 def chat(prompt):
+    global conversation_ended = False
     conversation.append(customer_dialogue(prompt))
     assitant_input = conversation_analyser("\n".join(conversation))
     # total_output_tokens += num_tokens_from_string(assitant_input)
