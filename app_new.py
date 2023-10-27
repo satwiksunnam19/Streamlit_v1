@@ -251,8 +251,8 @@ def ceo_response(assitant_input, conversation):
 #     return completion.choices[0].message["content"]
 
 
-conversation = ["Hi, this is Anamika, I am the CEO of Kluster, hope you are doing well, I noticed you have not been using the app for a month now, may i know the reason?"]
 def chat(prompt):
+    conversation = ["Hi, this is Anamika, I am the CEO of Kluster, hope you are doing well, I noticed you have not been using the app for a month now, may i know the reason?"]
     conversation_ended = False
     conversation.append(customer_dialogue(prompt))
     assitant_input = conversation_analyser("\n".join(conversation))
