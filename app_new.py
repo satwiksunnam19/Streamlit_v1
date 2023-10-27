@@ -299,7 +299,7 @@ if prompt := st.chat_input("What is up?"):
     # Display assistant response in chat message container
     with st.chat_message("assistant"):
         message_placeholder = st.empty()
-        #st.session_state.messages.append({"role": "assistant", "content": response})
+        st.session_state.messages.append({"role": "assistant", "content": response})
 
         # full_response = ""
         # assistant_response = random.choice(
@@ -317,7 +317,7 @@ if prompt := st.chat_input("What is up?"):
         #     message_placeholder.markdown(full_response + "▌")
         message_placeholder.markdown(response)
     # Add assistant response to chat history
-    st.session_state.messages.append({"role": "assistant", "content": response})
+    #st.session_state.messages.append({"role": "assistant", "content": response})
     #print(st.session_state.messages)
 if st.button("Save to Cloud"):
     if user_id:
