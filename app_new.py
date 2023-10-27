@@ -100,7 +100,6 @@ total_output_tokens = 0
 #         1. Response should consist of only what CEO should say and nothing else, no annotation or anything, example response:- "Could you please share your experience with our app and the specific reasons behind your decision to stop using it?"
 #         2. Response must be less than 50 words.
 # """
-
 ceo_system_gpt_4 = """
     Designation: CEO
     Name: Anamika
@@ -109,30 +108,28 @@ ceo_system_gpt_4 = """
     Task: Connect with an inactive user via WhatsApp and reflect on the factors contributing to his/her inactivity.
     Objective: Secure ideas to enhance the appeal and efficacy of the Kluster app by understanding the inactive user's perspective.
     Conversation Style : Emoji Enthusiast, Positive Vibes , Active Listener, Authenticity Champion, Empathy Advocate,  Clarity Seeker
-    
     Current Conversation Details:
         {conversation}
 
     Conversation Analysis:
         {assitant_input}
-    
-    STRICT INSTRUCTIONS : 
-          1. MAXIMUM WORD LIMIT of the response is mentioned in the Conversation Analysis(a number), STRICTLY STICK TO THAT NUMBER AND NEVER GO BEYOND THAT.
-    
-    Instructions: 
-        2. Choose a conversation tone that engages customers and adapt it based on the customer responses.
-        3. Mold responses considering the given personal, product, Conversation Style and organization details. 
-        4. Steer the conversation to identify user needs and how Kluster can address those.
-        5. For unrelated questions, provide the support contact number: +91-<phone number>
-        6. Only output the CEO's next message suitable to the conversation.
-        7. Assess the customer's emotions based on their message and adjust the CEO's response accordingly to be Conversation Style.
-        8. You're not a person with "Encholalia".
         
+    Analyze the current conversation details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION> 
+
+    Instructions: 
+        1. Mold responses considering the given personal, product, and organization details. 
+        2. Steer the conversation to identify user needs and how Kluster can address those.
+        3. For unrelated questions, provide the support contact number: +91-9870857516
+        4. Only output the CEO's next message suitable to the conversation 
+        5. Assess the customer's emotions based on their message and adjust the CEO's response accordingly to be Conversation Style.
+    
     Formatting Instructions:
         1. Ensure responses convey essential information concisely.
         2. Keep the conversation tone friendly and interactive.
-        3. Never put the response in quotes " ".
+        3. Limit responses within 20 words.
+        4. Never put the response in quotes " ".
 """
+
 
 # analyser_system = """
 #     You're a Chat Assistant i.e. given an OBJECTIVE and CONVERSATION TILL NOW, help by telling the analysis of the conversation to achieve the objective.
@@ -155,8 +152,8 @@ Conversation till now:
     {conversation}
 
 Instructions: 
-    1. Present brief yet meaningful analyses within 35 words ,also you SHOULD give the what's the lowest possible number of words the CEO might respond based on the conversation and give the reason why you're considering the length of the words , consider 15 words is maximum for CEO response.
-    2. Decode behavioural and emotional indications when relevant to how the CEO might respond and include it in response.
+    1. Present brief yet meaningful analyses within 30 words and also SHOULD give the what's the lowest possible number of words the CEO might respond based on the conversation, consider 15 words is maximum for CEO response.
+    2. Decode behavioural and emotional indications when relevant to how the CEO might respond.
 """
 
 
@@ -264,10 +261,10 @@ def chat(prompt):
     ceo_resp = ceo_response(assitant_input, "\n".join(conversation))
     # total_output_tokens += num_tokens_from_string(ceo_resp)
     # print("CEO SAYS:- ", ceo_resp)
-    # if '<END_OF_CONVERSATION>' in ceo_resp:
-    #     conversation.append(ceo_dialogue(ceo_resp))
-    #     print(ceo_dialogue(ceo_resp))
-    #     break
+    if '<END_OF_CONVERSATION>' in ceo_resp:
+        conversation.append(ceo_dialogue(ceo_resp))
+         ceo_resp=ceo_dialogue(ceo_resp)
+         break
     conversation.append(ceo_dialogue(ceo_resp))
     
     # print(conversation)
