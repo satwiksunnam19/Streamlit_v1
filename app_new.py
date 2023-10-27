@@ -263,10 +263,11 @@ def chat(prompt):
     # print("CEO SAYS:- ", ceo_resp)
     if '<END_OF_CONVERSATION>' in ceo_resp:
         conversation.append(ceo_dialogue(ceo_resp))
-         ceo_resp=ceo_dialogue(ceo_resp)
-         break
+        ceo_resp = ceo_dialogue(ceo_resp)
+        conversation_ended = True
     conversation.append(ceo_dialogue(ceo_resp))
-    
+    if conversation_ended:
+        st.markdown("conversation is ended!")
     # print(conversation)
     return ceo_resp
 
