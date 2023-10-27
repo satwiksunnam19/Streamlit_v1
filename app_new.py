@@ -269,7 +269,7 @@ def chat(prompt):
     conversation.append(ceo_dialogue(ceo_resp))
     if conversation_ended:
         st.markdown("conversation is ended!")
-    # print(conversation)
+    print(conversation)
     return ceo_resp
 
 
