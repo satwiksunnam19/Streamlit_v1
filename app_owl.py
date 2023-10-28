@@ -87,7 +87,7 @@ ceo_system_gpt_4 = """
     Instructions: 
         1. Mold responses considering the given personal, product, and organization details. 
         2. Steer the conversation to identify user needs and how Kluster can address those.
-        3. For unrelated questions, provide the support contact number: +91-9870857516
+        3. For unrelated questions, provide the support contact number: +91-phone-number
         4. Only output the CEO's next message suitable to the conversation 
         5. Assess the customer's emotions based on their message and adjust the CEO's response accordingly to be Conversation Style.
     
