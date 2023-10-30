@@ -10,8 +10,11 @@ import streamlit as st
 from gcloud import storage
 from io import StringIO
 from oauth2client.service_account import ServiceAccountCredentials
+from uptrain import EvalLLM, Evals, CritiqueTone
+import json
 
 openai.api_key = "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"
+eval_llm = EvalLLM(openai_api_key=openai.api_key)
 
 def num_tokens_from_string(string, encoding_name="cl100k_base") -> int:
     """Returns the number of tokens in a text string."""
@@ -68,6 +71,37 @@ user_id = st.text_input("Enter Your User ID:")
 total_input_tokens = 0
 total_output_tokens = 0
 
+conversation_prompt_gpt_4 = """
+    Designation: {persona}
+    Name: {name}
+    Organization's Name: {organization}
+    Product: {product}
+    Task: {task}
+    Objective: {objective}
+    Conversation Style : {conversation_style}
+
+    Current Conversation Details:
+        {conversation}
+
+    Conversation Analysis:
+        {assitant_input}
+
+    Analyze the current conversation details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION> 
+
+    Instructions: 
+        1. Mold responses considering the given personal, product, and organization details. 
+        2. Steer the conversation to identify user needs and how Kluster can address those.
+        3. For unrelated questions, provide the support contact number: {fallback_contact}
+        4. Only output the {persona}'s next message suitable to the conversation.
+        5. Assess the customer's emotions based on their message and adjust the {persona}'s response accordingly to be Conversation Style.
+
+
+    Formatting Instructions:
+        1. Ensure responses convey essential information concisely.
+        2. Keep the conversation tone friendly and interactive.
+        3. Limit responses within 20 words
+"""
+
 ceo_system_gpt_4 = """
     Designation: CEO
     Name: Anamika
@@ -87,7 +121,7 @@ ceo_system_gpt_4 = """
     Instructions: 
         1. Mold responses considering the given personal, product, and organization details. 
         2. Steer the conversation to identify user needs and how Kluster can address those.
-        3. For unrelated questions, provide the support contact number: +91-phone-number
+        3. For unrelated questions, provide the support contact number: +91-9870857516
         4. Only output the CEO's next message suitable to the conversation 
         5. Assess the customer's emotions based on their message and adjust the CEO's response accordingly to be Conversation Style.
     
@@ -106,15 +140,35 @@ Conversation till now:
     {conversation}
 
 Instructions: 
-    1. Present brief yet meaningful analyses within 30 words and also SHOULD give the what's the lowest possible number of words the CEO might respond based on the conversation, consider 15 words is maximum for CEO response.
-    2. Decode behavioural and emotional indications when relevant to how the CEO might respond.
+    1. Present brief yet meaningful analyses within 30 words and also SHOULD give the what's the lowest possible number of words the {persona} might respond based on the conversation, consider 15 words is maximum for {persona} response.
+    2. Decode behavioural and emotional indications when relevant to how the {persona} might respond.
 """
+
+objective_maker = """
+  You're a prompt engineer who has an access to the objective written by user and you need to frame it in meaningful objective.
+  Things To Remember : 
+  1. Need to generate a clear and concise objective in 25-30 words based on given baseline objective below.
+  {baseline_objective}
+  Output only the generated objective from the baseline objective.
+   """
+
+task_maker ="""
+You're a prompt engineer who have an ability to re-phrase and make a clear task from the given basline task.
+Thing to Remember :
+1. Need to generate a clear and concide task in 25-30 words based on given baseline task below.
+{baseline_task}
+Output only the generated task from the baseline task.
+"""
+
 
 def ceo_dialogue(dialogue):
     return "CEO:- " + dialogue
 
 def customer_dialogue(dialogue):
     return "CUSTOMER:- " + dialogue
+
+def persona_dialogue(dialogue, persona):
+    return "{persona}:- ".format(persona=persona) + dialogue
 
 def chat_completion(system, user):
     # gpt-3.5-turbo
@@ -128,53 +182,86 @@ def chat_completion(system, user):
         )
     return completion
 
-def conversation_analyser(conversation):
+def conversation_analyser(objective, conversation, persona):
     global total_input_tokens
-    total_input_tokens += num_tokens_from_string(analyser_system_gpt_4.format(conversation=conversation)+"Analyse and tell what should be done next?")
-    completion = chat_completion(analyser_system_gpt_4.format(conversation=conversation), "Analyse and tell what should be done next?")
-    print(analyser_system_gpt_4.format(conversation=conversation))
+    total_input_tokens += num_tokens_from_string(analyser_system_gpt_4.format(objective=objective, conversation=conversation, persona=persona)+"Analyse and tell what should be done next?")
+    completion = chat_completion(analyser_system_gpt_4.format(objective=objective, conversation=conversation, persona=persona), "Analyse and tell what should be done next?")
     return completion.choices[0].message["content"]
+
 
 def ceo_response(assitant_input, conversation):
     global total_input_tokens
     total_input_tokens += num_tokens_from_string(ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input)+"Only give the CEO response")
     completion = chat_completion(ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input), "Only give the CEO response")
-    print(assitant_input, conversation, ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input))
+    #print(assitant_input, conversation, ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input))
     return completion.choices[0].message["content"]
 
-st.title("Simple chat")
+def objective_filter(baseline_objective):
+    completion =chat_completion(task_maker.format(baseline_task=task), user="give us only the generated objective")
+    return completion.choices[0].message["content"]
 
-# Initialize chat history
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-    ceo_message = "Hi, this is Anamika, I am the CEO of Kluster, hope you are doing well. I noticed you have not been using the app for a month now. May I know the reason?"
-    st.session_state.messages.append({"role": "assistant", "content": ceo_dialogue(ceo_message)})
+def task_filter(baseline_task):
+    completion =chat_completion(task_maker.format(baseline_task=task), user="give us only the generated task")
+    return completion.choices[0].message["content"]
 
-# Display chat messages from history on app rerun
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+def persona_dialogue(dialogue, persona):
+    return "{persona}:- ".format(persona=persona) + dialogue 
 
+def persona_response(assitant_input, conversation, persona, name, organization, product, task, objective, fallback_contact,conversation_style):
+    global total_input_tokens
+    total_input_tokens += num_tokens_from_string(conversation_prompt_gpt_4.format(conversation=conversation, 
+        assitant_input=assitant_input, persona=persona, name=name, organization=organization, product=product,
+        task=task, objective=objective, fallback_contact=fallback_contact,conversation_style=conversation_style)+" Only output the {persona}'s response ".format(persona=persona))
+    completion = chat_completion(conversation_prompt_gpt_4.format(conversation=conversation, 
+        assitant_input=assitant_input, persona=persona, name=name, organization=organization, product=product,
+        task=task, objective=objective, fallback_contact=fallback_contact,conversation_style=conversation_style), " Only output the {persona}'s response ".format(persona=persona))
+    return completion.choices[0].message["content"]
+
+organization = st.text_input("Organization's Name:")
+
+st.title(f"Simple chat with {organization}")
+organization_details = st.text_area("Organization's Details:")
+product = st.text_input("Product Details:")
+persona = st.text_input("Persona:")
+name = st.text_input(f"{persona}'s Name:")
+task = st.text_input("Task:")
+task=task_filter(task)
+objective = st.text_input("Objective of the Task:")
+objective=objective_filter(objective)
+conversation_style=st.text_input("Conversation style of persona :")
+fallback_contact = st.text_input("Fallback Human Persona Contact:")
+
+if fallback_contact:
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+        persona_message = f"Hi, this is {name}, I am the {persona} at {organization}, hope you are doing well, wanted to talk to you for a minute, is it a good time?"
+        st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_message, persona=persona)})
+
+    # Display chat messages from history on app rerun
+    for message in st.session_state.messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
 
 def chat(prompt):
     conversation_ended = False
     st.session_state.messages.append({"role": "user", "content": customer_dialogue(prompt)})
     conversation = [message["content"] for message in st.session_state.messages]
     conversation_ended = False
-    assistant_input= conversation_analyser("\n".join(conversation))
-    ceo_resp = ceo_response(assistant_input, "\n".join(conversation))
-    if '<END_OF_CONVERSATION>' in ceo_resp:
-        ceo_resp = ceo_dialogue(ceo_resp)
+    assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
+    persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style)
+
+    if '<END_OF_CONVERSATION>' in persona_resp:
+        persona_resp = persona_dialogue(persona_resp,persona=persona)
         conversation_ended = True
 
     # Add the assistant's response to the conversation
-    st.session_state.messages.append({"role": "assistant", "content": ceo_dialogue(ceo_resp)})
+    st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_resp,persona=persona)})
 
-    print(conversation)
+    #print(conversation)
     # Notify if the conversation has ended
     if conversation_ended:
         st.session_state.messages.append({"role": "assistant", "content": "Conversation is ended!"})
-    return ceo_resp
+    return persona_resp
 
 # Accept user input
 if prompt := st.chat_input("What is up?"):
