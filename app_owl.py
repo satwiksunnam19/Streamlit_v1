@@ -13,7 +13,6 @@ from oauth2client.service_account import ServiceAccountCredentials
 import json
 
 openai.api_key = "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"
-eval_llm = EvalLLM(openai_api_key=openai.api_key)
 
 def num_tokens_from_string(string, encoding_name="cl100k_base") -> int:
     """Returns the number of tokens in a text string."""
