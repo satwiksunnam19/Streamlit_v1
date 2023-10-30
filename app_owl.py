@@ -132,7 +132,7 @@ ceo_system_gpt_4 = """
 
 analyser_system_gpt_4 = """
 The Assistant role is to scrutinize the conversation in light of the OBJECTIVE and ongoing CONVERSATION. It should also provide actionable insights to enhance conversation outcomes effectively.
-Objective: Navigate the conversation towards uncovering customer's issues with the Kluster app, while aiming to conclude within 20 exchanges.
+Objective: {objective}, while aiming to conclude within 20 exchanges.
 
 Conversation till now:
     {conversation}
