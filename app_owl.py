@@ -10,7 +10,6 @@ import streamlit as st
 from gcloud import storage
 from io import StringIO
 from oauth2client.service_account import ServiceAccountCredentials
-from uptrain import EvalLLM, Evals, CritiqueTone
 import json
 
 openai.api_key = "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"
