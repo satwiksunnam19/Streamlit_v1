@@ -332,7 +332,7 @@ def chat(prompt):
     #print(auth)
     if auth=="Yes":
         assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional and Sales.'"
-        persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style)
+        persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
     if '<END_OF_CONVERSATION>' in persona_resp:
         persona_resp = persona_dialogue(persona_resp,persona=persona)
         conversation_ended = True
