@@ -10,11 +10,9 @@ import streamlit as st
 from gcloud import storage
 from io import StringIO
 from oauth2client.service_account import ServiceAccountCredentials
-from uptrain import EvalLLM, Evals, CritiqueTone
-import json
+
 
 openai.api_key = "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"
-eval_llm = EvalLLM(openai_api_key=openai.api_key)
 
 def num_tokens_from_string(string, encoding_name="cl100k_base") -> int:
     """Returns the number of tokens in a text string."""
