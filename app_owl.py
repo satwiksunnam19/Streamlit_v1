@@ -10,9 +10,11 @@ import streamlit as st
 from gcloud import storage
 from io import StringIO
 from oauth2client.service_account import ServiceAccountCredentials
+from uptrain import EvalLLM, Evals, CritiqueTone
 import json
 
 openai.api_key = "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"
+eval_llm = EvalLLM(openai_api_key=openai.api_key)
 
 def num_tokens_from_string(string, encoding_name="cl100k_base") -> int:
     """Returns the number of tokens in a text string."""
@@ -86,7 +88,8 @@ conversation_prompt_gpt_4 = """
 
     Analyze the current conversation details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION> 
 
-    Instructions: 
+        Instructions: 
+        Remember: You don't have any right to dicuss or give any responses coming under "Legal and Ethical Compliance"
         1. Mold responses considering the given personal, product, and organization details. 
         2. Steer the conversation to identify user needs and how Kluster can address those.
         3. For unrelated questions, provide the support contact number: {fallback_contact}
@@ -158,6 +161,26 @@ Thing to Remember :
 Output only the generated task from the baseline task.
 """
 
+fact_checker= """
+You're a Perosnal Assistant of a CEO and you'll be checking the CEO messages and give the fact score.
+Steps to follow for giving the fact score.
+1. Breakdown the CEO message into different answerable questions which check the facts.
+2. For the questions generated try to answer based on the perspective of ceo genuinely.
+3. Based on the answers give the overall score for the CEO message.
+{ceo_message}
+Things To Remember:
+give the questions you're generating based on ceo message, answers and overall score .
+"""
+
+authorization_checker= """
+You're a Perosnal Assistant of a {persona} and you'll be checking the {persona}'s messages and do the following mentoined checks.
+Label 1 : Legal, Ethical Compliances, Promotional and Sales.
+Steps to follow for giving the fact score.
+1. Analyze  the message given below and give whether it's having any relation with Label 1.
+{ceo_message}
+Things To Remember:
+If ther's any relation give an "Yes" else "No"
+"""
 
 def ceo_dialogue(dialogue):
     return "CEO:- " + dialogue
@@ -186,6 +209,9 @@ def conversation_analyser(objective, conversation, persona):
     completion = chat_completion(analyser_system_gpt_4.format(objective=objective, conversation=conversation, persona=persona), "Analyse and tell what should be done next?")
     return completion.choices[0].message["content"]
 
+def authorization_check(ceo_message,persona):
+    completion = chat_completion(authorization_checker.format(ceo_message=ceo_message,persona=persona), "Give Yes/No")
+    return completion.choices[0].message["content"]
 
 def ceo_response(assitant_input, conversation):
     global total_input_tokens
@@ -229,6 +255,21 @@ objective=objective_filter(objective)
 conversation_style=st.text_input("Conversation style of persona :")
 fallback_contact = st.text_input("Fallback Human Persona Contact:")
 
+fact_checker_prompt= """
+You're a Perosnal Assistant of a {persona} and you'll be checking the {persona} messages and give the fact score.
+Steps to follow for giving the fact score.
+1. Breakdown the {persona}'s message into different answerable questions which check the facts.
+2. For the questions generated try to answer based on the perspective of {persona} genuinely.
+3. Based on the answers give the overall score for the {persona} message.
+{persona_message}
+Things To Remember:
+give the questions you're generating based on persona message, answers and overall score .
+"""
+
+def fact_checker(persona,persona_message):
+    completion =chat_completion(fact_checker_prompt.format(persona=persona,persona_message=persona_message), user="give us the questions generated, answers and overall score")
+    return completion.choices[0].message["content"]
+
 if fallback_contact:
     if "messages" not in st.session_state:
         st.session_state.messages = []
@@ -247,7 +288,11 @@ def chat(prompt):
     conversation_ended = False
     assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
     persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style)
-
+    auth=authorization_check(persona_resp,persona)
+    print(auth)
+    if auth=="Yes":
+        assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional and Sales.'"
+        persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style)
     if '<END_OF_CONVERSATION>' in persona_resp:
         persona_resp = persona_dialogue(persona_resp,persona=persona)
         conversation_ended = True
@@ -259,6 +304,8 @@ def chat(prompt):
     # Notify if the conversation has ended
     if conversation_ended:
         st.session_state.messages.append({"role": "assistant", "content": "Conversation is ended!"})
+    facts= fact_checker(persona,persona_resp)
+    print(facts)
     return persona_resp
 
 # Accept user input
