@@ -284,7 +284,7 @@ task = st.text_input("Task:")
 task=task_filter(task)
 objective = st.text_input("Objective of the Task:")
 objective=objective_filter(objective)
-conversation_style=st.text_input("Conversation style of persona :")
+conversation_style=st.text_input(f"Conversation style of {name} :")
 big_five_traits = [
     "Openness: " + traits["Openness"],
     "Conscientiousness: " + traits["Conscientiousness"],
