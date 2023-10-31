@@ -77,7 +77,7 @@ conversation_prompt_gpt_4 = """
     Task: {task}
     Objective: {objective}
     Conversation Style : {conversation_style}
-
+    Big Five Personality : {big_five_traits}
     Current Conversation Details:
         {conversation}
 
@@ -85,12 +85,11 @@ conversation_prompt_gpt_4 = """
         {assitant_input}
 
     Analyze the current conversation details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION> 
-
         Instructions: 
-        Remember: You don't have any right to dicuss or give any responses coming under "Legal and Ethical Compliance"
         1. Mold responses considering the given personal, product, and organization details. 
         2. Steer the conversation to identify user needs and how Kluster can address those.
-        3. For unrelated questions, provide the support contact number: {fallback_contact}
+        3. You are a {persona} with Big Five Personality which is helpful for better communication and better representation as a {persona}.
+        3. For unrelated questions, provide the support contact number: {fallback_contact}.
         4. Only output the {persona}'s next message suitable to the conversation.
         5. Assess the customer's emotions based on their message and adjust the {persona}'s response accordingly to be Conversation Style.
 
@@ -229,28 +228,71 @@ def task_filter(baseline_task):
 def persona_dialogue(dialogue, persona):
     return "{persona}:- ".format(persona=persona) + dialogue 
 
-def persona_response(assitant_input, conversation, persona, name, organization, product, task, objective, fallback_contact,conversation_style):
+def persona_response(assitant_input, conversation, persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits):
     global total_input_tokens
     total_input_tokens += num_tokens_from_string(conversation_prompt_gpt_4.format(conversation=conversation, 
         assitant_input=assitant_input, persona=persona, name=name, organization=organization, product=product,
-        task=task, objective=objective, fallback_contact=fallback_contact,conversation_style=conversation_style)+" Only output the {persona}'s response ".format(persona=persona))
+        task=task, objective=objective, fallback_contact=fallback_contact,conversation_style=conversation_style,big_five_traits=big_five_traits)+" Only output the {persona}'s response ".format(persona=persona))
     completion = chat_completion(conversation_prompt_gpt_4.format(conversation=conversation, 
         assitant_input=assitant_input, persona=persona, name=name, organization=organization, product=product,
-        task=task, objective=objective, fallback_contact=fallback_contact,conversation_style=conversation_style), " Only output the {persona}'s response ".format(persona=persona))
+        task=task, objective=objective, fallback_contact=fallback_contact,conversation_style=conversation_style,big_five_traits=big_five_traits), " Only output the {persona}'s response ".format(persona=persona))
     return completion.choices[0].message["content"]
 
 organization = st.text_input("Organization's Name:")
 
 st.title(f"Simple chat with {organization}")
+# Create a dictionary mapping personas to traits
+persona_traits = {
+    "COO (Chief Operating Officer)": {
+        "Openness": "Medium",
+        "Conscientiousness": "High",
+        "Extraversion": "Medium",
+        "Agreeableness": "Medium",
+        "Neuroticism": "Low",
+    },
+    "PM (Project Manager)": {
+        "Openness": "Medium",
+        "Conscientiousness": "High",
+        "Extraversion": "Medium",
+        "Agreeableness": "Medium",
+        "Neuroticism": "Low",
+    },
+    "CEO (Chief Executive Officer)": {
+        "Openness": "High",
+        "Conscientiousness": "High",
+        "Extraversion": "High",
+        "Agreeableness": "Medium",
+        "Neuroticism": "Low",
+    },
+    "CFO (Chief Financial Officer)": {
+        "Openness": "Low",
+        "Conscientiousness": "High",
+        "Extraversion": "Low",
+        "Agreeableness": "Medium",
+        "Neuroticism": "Low",
+    },
+}
+
+# Use the selected persona to access the traits
+selected_persona = st.selectbox("Persona:", persona_traits.keys())
+traits = persona_traits[selected_persona]
 organization_details = st.text_area("Organization's Details:")
 product = st.text_input("Product Details:")
-persona = st.text_input("Persona:")
+persona = selected_persona
 name = st.text_input(f"{persona}'s Name:")
 task = st.text_input("Task:")
 task=task_filter(task)
 objective = st.text_input("Objective of the Task:")
 objective=objective_filter(objective)
 conversation_style=st.text_input("Conversation style of persona :")
+big_five_traits = [
+    "Openness: " + traits["Openness"],
+    "Conscientiousness: " + traits["Conscientiousness"],
+    "Extraversion: " + traits["Extraversion"],
+    "Agreeableness: " + traits["Agreeableness"],
+    "Neuroticism: " + traits["Neuroticism"],
+]
+#print(big_five_traits)
 fallback_contact = st.text_input("Fallback Human Persona Contact:")
 
 fact_checker_prompt= """
@@ -285,9 +327,9 @@ def chat(prompt):
     conversation = [message["content"] for message in st.session_state.messages]
     conversation_ended = False
     assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
-    persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style)
+    persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
     auth=authorization_check(persona_resp,persona)
-    print(auth)
+    #print(auth)
     if auth=="Yes":
         assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional and Sales.'"
         persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style)
