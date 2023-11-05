@@ -6,4 +6,5 @@ pandas
 gcloud
 tiktoken
 uptrain 
+pysqlite3-binary
 chromadb
