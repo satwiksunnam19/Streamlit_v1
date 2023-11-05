@@ -6,3 +6,4 @@ pandas
 gcloud
 tiktoken
 uptrain 
+chromadb
