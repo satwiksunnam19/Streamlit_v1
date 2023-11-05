@@ -6,5 +6,5 @@ pandas
 gcloud
 tiktoken
 uptrain 
-sqlite3 == 3.35.0
+sqlite3 
 chromadb
