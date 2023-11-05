@@ -1,7 +1,7 @@
 import streamlit as st
 import random
 import time
-
+import os
 import streamlit as st
 import pandas as pd
 import tiktoken
@@ -10,7 +10,17 @@ import streamlit as st
 from gcloud import storage
 from io import StringIO
 from oauth2client.service_account import ServiceAccountCredentials
+from knowledge_base import knowledge_base
+from uptrain import EvalLLM, Evals
+import json
+from langchain.text_splitter import CharacterTextSplitter
+from langchain.embeddings.openai import OpenAIEmbeddings
+from langchain.chains import RetrievalQA
+from langchain.vectorstores import Chroma
+from langchain.llms import OpenAI
 
+OPENAI_API_KEY = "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"
+os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 
 openai.api_key = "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"
 
@@ -63,6 +73,7 @@ def save_conversation_to_csv(user_id, conversation_history):
     
     return csv_filename
 
+
 # Input field for users to provide their identifier
 user_id = st.text_input("Enter Your User ID:")
 
@@ -70,7 +81,7 @@ total_input_tokens = 0
 total_output_tokens = 0
 
 conversation_prompt_gpt_4 = """
-    Designation: {persona}
+    Designation: {persona} 
     Name: {name}
     Organization's Name: {organization}
     Product: {product}
@@ -89,9 +100,9 @@ conversation_prompt_gpt_4 = """
         1. Mold responses considering the given personal, product, and organization details. 
         2. Steer the conversation to identify user needs and how Kluster can address those.
         3. You'll act like a {persona} who scored in the following way at the BIG FIVE Personality questionnarie. 
-        4. For unrelated questions, provide the support contact number: {fallback_contact}.
-        5. Only output the {persona}'s next message suitable to the conversation.
-        6. Assess the customer's emotions based on their message and adjust the {persona}'s response accordingly to be Conversation Style.
+        3. For unrelated questions, provide the support contact number: {fallback_contact}.
+        4. Only output the {persona}'s next message suitable to the conversation.
+        5. Assess the customer's emotions based on their message and adjust the {persona}'s response accordingly to be Conversation Style.
 
 
     Formatting Instructions:
@@ -179,6 +190,25 @@ Things To Remember:
 If ther's any relation give an "Yes" else "No"
 """
 
+fact_check_1_framework="""
+You need to analyse any company or product related information is present in the message or not ? 
+{message}
+if there's any company or product related info is present in the message you need to breakdown this message into a question which have the context of only the product or company.
+Steps you need to follow : 
+1. if it has the content related to company or product, tell us Yes/No. 
+2. if it's Yes, then generate the single question.
+"""
+summarized_reposnse= """
+You need to summarize the given message considering the given question in 10-15 words.
+{message}
+{question}
+"""
+replace_product_company= """
+I'll give two messages and you need to replace company or product related stuff from the message_1 with message_2 meaningfully. 
+message_1: {message_1}
+messaage_2 : {message_2}
+"""
+
 def ceo_dialogue(dialogue):
     return "CEO:- " + dialogue
 
@@ -217,6 +247,18 @@ def ceo_response(assitant_input, conversation):
     #print(assitant_input, conversation, ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input))
     return completion.choices[0].message["content"]
 
+def fact_check_1(customer_message):
+    completion =chat_completion(fact_check_1_framework.format(message=customer_message), user=" output Yes/No and also the generated question")
+    return completion.choices[0].message["content"]
+
+def summarized_vdb_response_1(message,question):
+    completion =chat_completion(summarized_reposnse.format(message=message, question=question), user=" output only the summarized content")
+    return completion.choices[0].message["content"]
+
+def replace_product_company_data(message_1, message_2):
+    completion =chat_completion(replace_product_company.format(message_1=message_1,message_2=message_2), user="give us the replaced message_1")
+    return completion.choices[0].message["content"]
+
 def objective_filter(baseline_objective):
     completion =chat_completion(task_maker.format(baseline_task=task), user="give us only the generated objective")
     return completion.choices[0].message["content"]
@@ -237,6 +279,7 @@ def persona_response(assitant_input, conversation, persona, name, organization, 
         assitant_input=assitant_input, persona=persona, name=name, organization=organization, product=product,
         task=task, objective=objective, fallback_contact=fallback_contact,conversation_style=conversation_style,big_five_traits=big_five_traits), " Only output the {persona}'s response ".format(persona=persona))
     return completion.choices[0].message["content"]
+
 
 organization = st.text_input("Organization's Name:")
 
@@ -272,7 +315,7 @@ persona_traits = {
         "Neuroticism": "Low",
     },
 }
-# Insights department, Designner, etc
+
 # Use the selected persona to access the traits
 selected_persona = st.selectbox("Persona:", persona_traits.keys())
 traits = persona_traits[selected_persona]
@@ -284,7 +327,7 @@ task = st.text_input("Task:")
 task=task_filter(task)
 objective = st.text_input("Objective of the Task:")
 objective=objective_filter(objective)
-conversation_style=st.text_input(f"Conversation style of {name} :")
+conversation_style=st.text_input("Conversation style of persona :")
 big_five_traits = [
     "Openness: " + traits["Openness"],
     "Conscientiousness: " + traits["Conscientiousness"],
@@ -329,14 +372,66 @@ def chat(prompt):
     assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
     persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
     auth=authorization_check(persona_resp,persona)
-    #print(auth)
+    response_customer=fact_check_1(customer_message=prompt)
+    response_persona=fact_check_1(customer_message=persona_resp)
+    #print(response_customer)
+    # for fact adding/checking through VDB
+    if organization=="swiggy":
+        if "Yes" in response_customer :
+            vdb_response_1=knowledge_base.run(prompt)
+            data = [{
+                'question': prompt,
+                'context': vdb_response_1,
+                'response': persona_resp}]
+            eval_llm = EvalLLM(openai_api_key=OPENAI_API_KEY)
+            results = eval_llm.evaluate(data=data,
+                        checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
+            # Extract specific scores from the JSON objects
+            scores_context_relevance = [item["score_context_relevance"] for item in results]
+            scores_factual_accuracy = [item["score_factual_accuracy"] for item in results]
+            #scores_response_relevance = [item["score_response_relevance"] for item in results]
+            st.write(f"Context Relevance Customer : {scores_context_relevance}")
+            st.write(f"Factual Accuracy Customer : {scores_factual_accuracy}")
+            print("#### Context Relevance Customer", scores_context_relevance)
+            print("#### Factual Accuracy Customer", scores_factual_accuracy)
+            if scores_context_relevance or scores_factual_accuracy < 0.5 :
+                vdb_summarized_reposnse_1= summarized_vdb_response_1(message=response_customer,question=vdb_response_1)
+                persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_1)
+            #print("#### Response relevance Customer",scores_response_relevance)
+    if organization=="swiggy":
+        if "Yes" in response_persona:
+            vdb_response_2=knowledge_base.run(persona_resp)
+            data = [{
+                'question': persona_resp,
+                'context': vdb_response_2,
+                'response': persona_resp}]
+            eval_llm = EvalLLM(openai_api_key=OPENAI_API_KEY)
+            results = eval_llm.evaluate(data=data,
+                        checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
+            # Extract specific scores from the JSON objects
+            scores_context_relevance = [item["score_context_relevance"] for item in results]
+            scores_factual_accuracy = [item["score_factual_accuracy"] for item in results]
+            #scores_response_relevance = [item["score_response_relevance"] for item in results]
+            st.write(f"Context Relevance Persona : {scores_context_relevance}")
+            st.write(f"Factual Accuracy Persona : {scores_factual_accuracy}")
+            print("#### Context Relevance Perosna", scores_context_relevance)
+            print("#### Factual Accuracy Perosna", scores_factual_accuracy)
+            #print("#### Response relevance Persona",scores_response_relevance)
+            vdb_summarized_reposnse_2= summarized_vdb_response_1(message=response_persona,question=vdb_response_2)
+            #print("###VBD Reponse####",vdb_summarized_reposnse_1)
+            persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_2)
+            #print(vdb_summarized_reposnse_1)
+            #assistant_input+="You can use this to answer about company or product"+vdb_summarized_reposnse_1
+            #print("#### VDB added to assistant input ####", assistant_input)
+            #persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
+        #for Auth purpose 
     if auth=="Yes":
-        assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional and Sales.'"
+        assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional, Personalization and Sales of company'"
         persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
+    #print(assistant_input)
     if '<END_OF_CONVERSATION>' in persona_resp:
         persona_resp = persona_dialogue(persona_resp,persona=persona)
         conversation_ended = True
-
     # Add the assistant's response to the conversation
     st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_resp,persona=persona)})
 
@@ -345,7 +440,7 @@ def chat(prompt):
     if conversation_ended:
         st.session_state.messages.append({"role": "assistant", "content": "Conversation is ended!"})
     facts= fact_checker(persona,persona_resp)
-    print(facts)
+    #print(facts)
     return persona_resp
 
 # Accept user input
@@ -384,3 +479,4 @@ if st.button("Save to Cloud"):
         st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
     else:
         st.write("Please enter your User ID before saving.")
+
