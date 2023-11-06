@@ -90,7 +90,6 @@ conversation_prompt_gpt_4 = """
     Designation: {persona} 
     Name: {name}
     Organization's Name: {organization}
-    Product: {product}
     Task: {task}
     Objective: {objective}
     Conversation Style : {conversation_style}
@@ -103,7 +102,7 @@ conversation_prompt_gpt_4 = """
 
     Analyze the current conversation details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION> 
         Instructions: 
-        1. Mold responses considering the given personal, product, and organization details. 
+        1. Mold responses considering the given persona and organization details. 
         2. Steer the conversation to identify user needs and how Kluster can address those.
         3. You'll act like a {persona} who scored in the following way at the BIG FIVE Personality questionnarie. 
         3. For unrelated questions, provide the support contact number: {fallback_contact}.
@@ -274,13 +273,13 @@ def task_filter(baseline_task):
 def persona_dialogue(dialogue, persona):
     return "{persona}:- ".format(persona=persona) + dialogue 
 
-def persona_response(assitant_input, conversation, persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits):
+def persona_response(assitant_input, conversation, persona, name, organization, task, objective, fallback_contact,conversation_style,big_five_traits):
     global total_input_tokens
     total_input_tokens += num_tokens_from_string(conversation_prompt_gpt_4.format(conversation=conversation, 
-        assitant_input=assitant_input, persona=persona, name=name, organization=organization, product=product,
+        assitant_input=assitant_input, persona=persona, name=name, organization=organization,
         task=task, objective=objective, fallback_contact=fallback_contact,conversation_style=conversation_style,big_five_traits=big_five_traits)+" Only output the {persona}'s response ".format(persona=persona))
     completion = chat_completion(conversation_prompt_gpt_4.format(conversation=conversation, 
-        assitant_input=assitant_input, persona=persona, name=name, organization=organization, product=product,
+        assitant_input=assitant_input, persona=persona, name=name, organization=organization,
         task=task, objective=objective, fallback_contact=fallback_contact,conversation_style=conversation_style,big_five_traits=big_five_traits), " Only output the {persona}'s response ".format(persona=persona))
     return completion.choices[0].message["content"]
 
@@ -343,7 +342,7 @@ big_five_traits = [
 
 # Define the text input fields
 #organization_details = st.text_area("Organization's Details:", disabled=st.session_state.disabled)
-product = st.text_input("Product Details:", disabled=st.session_state.disabled)
+#product = st.text_input("Product Details:", disabled=st.session_state.disabled)
 name = st.text_input(f"{selected_persona}'s Name:", disabled=st.session_state.disabled)
 task = st.text_input("Task:" ,disabled=st.session_state.disabled)
 task = task_filter(task)
