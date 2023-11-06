@@ -10,6 +10,7 @@ from langchain.llms import OpenAI
 import os 
 from gcloud import storage
 from io import StringIO
+from config import get_organization
 from oauth2client.service_account import ServiceAccountCredentials
 credentials_dict= {
     "type": "service_account",
@@ -26,9 +27,6 @@ credentials_dict= {
   }
   
 credentials = ServiceAccountCredentials.from_json_keyfile_dict(credentials_dict)
-
-# Create a Google Cloud Storage client
-client = storage.Client(credentials=credentials, project='round-logic-390012') 
 
 OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
@@ -49,22 +47,26 @@ def setup_knowledge_base(gcs_bucket_name: str, gcs_file_path: str):
 
     text_splitter = CharacterTextSplitter(chunk_size=10, chunk_overlap=0)
     texts = text_splitter.split_text(product_catalog)
-    print(texts)
+    #print(texts)
     llm = OpenAI(temperature=0)
     embeddings = OpenAIEmbeddings()
     docsearch = Chroma.from_texts(
         texts, embeddings, collection_name="product-knowledge-base"
     )
-
+    print(texts)
     knowledge_base = RetrievalQA.from_chain_type(
         llm=llm, chain_type="stuff", retriever=docsearch.as_retriever()
     )
 
     return knowledge_base
 
-# Define your GCS bucket name and file path
-gcs_bucket_name = 'chat-saves'
-gcs_file_path = 'conversations/about_company_and_product.txt'
+# Continuously check for updates
+organization = get_organization()
 
-# Set up the knowledge base
-knowledge_base = setup_knowledge_base(gcs_bucket_name, gcs_file_path)
+print("organization",organization)
+def update_knowledge_base(organization):
+    gcs_bucket_name = 'chat-saves'
+    gcs_file_path = f'conversations/{organization}.txt'
+    return setup_knowledge_base(gcs_bucket_name, gcs_file_path)
+
+knowledge_base = update_knowledge_base(organization)

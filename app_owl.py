@@ -10,8 +10,8 @@ import streamlit as st
 from gcloud import storage
 from io import StringIO
 from oauth2client.service_account import ServiceAccountCredentials
-from knowledge_base import knowledge_base
 from uptrain import EvalLLM, Evals
+from config import set_organization
 import json
 
 OPENAI_API_KEY = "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"
@@ -43,6 +43,17 @@ credentials = ServiceAccountCredentials.from_json_keyfile_dict(credentials_dict)
 
 # Create a Google Cloud Storage client
 client = storage.Client(credentials=credentials, project='round-logic-390012') 
+
+# List of organizations
+organizations = ["Topmate"]
+organization_con= st.empty()
+
+# Create a dropdown menu for selecting the organization
+organization = organization_con.selectbox("Select Organization", organizations)
+
+set_organization(organization)
+
+from knowledge_base import knowledge_base 
 
 # Function to upload a file to Google Cloud Storage
 def upload_to_google_cloud_storage(bucket_name, source_file_name, destination_blob_name):
@@ -188,10 +199,8 @@ If ther's any relation give an "Yes" else "No"
 fact_check_1_framework="""
 You need to analyse any company or product related information is present in the message or not ? 
 {message}
-if there's any company or product related info is present in the message you need to breakdown this message into a question which have the context of only the product or company.
 Steps you need to follow : 
 1. if it has the content related to company or product, tell us Yes/No. 
-2. if it's Yes, then generate the single question.
 """
 summarized_reposnse= """
 You need to summarize the given message considering the given question in 10-15 words.
@@ -276,9 +285,13 @@ def persona_response(assitant_input, conversation, persona, name, organization, 
     return completion.choices[0].message["content"]
 
 
-organization = st.text_input("Organization's Name:")
+# Display the selected organization
+#st.write(f"Selected Organization: {organization}")
+
+#organization = st.text_input("Organization's Name:")
 
 st.title(f"Simple chat with {organization}")
+
 # Create a dictionary mapping personas to traits
 persona_traits = {
     "COO (Chief Operating Officer)": {
@@ -311,18 +324,15 @@ persona_traits = {
     },
 }
 
-# Use the selected persona to access the traits
-selected_persona = st.selectbox("Persona:", persona_traits.keys())
+if "disabled" not in st.session_state:
+    st.session_state["disabled"] = False
+
+def disable():
+    st.session_state["disabled"] = True
+
+selected_persona = st.selectbox("Persona:", persona_traits.keys(),  disabled=st.session_state.disabled)
+persona=selected_persona
 traits = persona_traits[selected_persona]
-organization_details = st.text_area("Organization's Details:")
-product = st.text_input("Product Details:")
-persona = selected_persona
-name = st.text_input(f"{persona}'s Name:")
-task = st.text_input("Task:")
-task=task_filter(task)
-objective = st.text_input("Objective of the Task:")
-objective=objective_filter(objective)
-conversation_style=st.text_input("Conversation style of persona :")
 big_five_traits = [
     "Openness: " + traits["Openness"],
     "Conscientiousness: " + traits["Conscientiousness"],
@@ -330,8 +340,17 @@ big_five_traits = [
     "Agreeableness: " + traits["Agreeableness"],
     "Neuroticism: " + traits["Neuroticism"],
 ]
-#print(big_five_traits)
-fallback_contact = st.text_input("Fallback Human Persona Contact:")
+
+# Define the text input fields
+#organization_details = st.text_area("Organization's Details:", disabled=st.session_state.disabled)
+product = st.text_input("Product Details:", disabled=st.session_state.disabled)
+name = st.text_input(f"{selected_persona}'s Name:", disabled=st.session_state.disabled)
+task = st.text_input("Task:" ,disabled=st.session_state.disabled)
+task = task_filter(task)
+objective = st.text_input("Objective of the Task:", disabled=st.session_state.disabled)
+objective = objective_filter(objective)
+conversation_style = st.text_input("Conversation style of persona:", disabled=st.session_state.disabled)
+fallback_contact = st.text_input("Fallback Human Persona Contact:", disabled=st.session_state.disabled, on_change=disable)
 
 fact_checker_prompt= """
 You're a Perosnal Assistant of a {persona} and you'll be checking the {persona} messages and give the fact score.
@@ -368,58 +387,57 @@ def chat(prompt):
     persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
     auth=authorization_check(persona_resp,persona)
     response_customer=fact_check_1(customer_message=prompt)
-    response_persona=fact_check_1(customer_message=persona_resp)
+    #response_persona=fact_check_1(customer_message=persona_resp)
     #print(response_customer)
     # for fact adding/checking through VDB
-    if organization=="swiggy":
-        if "Yes" in response_customer :
-            vdb_response_1=knowledge_base.run(prompt)
-            data = [{
-                'question': prompt,
-                'context': vdb_response_1,
-                'response': persona_resp}]
-            eval_llm = EvalLLM(openai_api_key=OPENAI_API_KEY)
-            results = eval_llm.evaluate(data=data,
-                        checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
-            # Extract specific scores from the JSON objects
-            scores_context_relevance = [item["score_context_relevance"] for item in results]
-            scores_factual_accuracy = [item["score_factual_accuracy"] for item in results]
-            #scores_response_relevance = [item["score_response_relevance"] for item in results]
-            st.write(f"Context Relevance Customer : {scores_context_relevance}")
-            st.write(f"Factual Accuracy Customer : {scores_factual_accuracy}")
-            print("#### Context Relevance Customer", scores_context_relevance)
-            print("#### Factual Accuracy Customer", scores_factual_accuracy)
-            if scores_context_relevance or scores_factual_accuracy < 0.5 :
-                vdb_summarized_reposnse_1= summarized_vdb_response_1(message=response_customer,question=vdb_response_1)
-                persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_1)
-            #print("#### Response relevance Customer",scores_response_relevance)
-    if organization=="swiggy":
-        if "Yes" in response_persona:
-            vdb_response_2=knowledge_base.run(persona_resp)
-            data = [{
-                'question': persona_resp,
-                'context': vdb_response_2,
-                'response': persona_resp}]
-            eval_llm = EvalLLM(openai_api_key=OPENAI_API_KEY)
-            results = eval_llm.evaluate(data=data,
-                        checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
-            # Extract specific scores from the JSON objects
-            scores_context_relevance = [item["score_context_relevance"] for item in results]
-            scores_factual_accuracy = [item["score_factual_accuracy"] for item in results]
-            #scores_response_relevance = [item["score_response_relevance"] for item in results]
-            st.write(f"Context Relevance Persona : {scores_context_relevance}")
-            st.write(f"Factual Accuracy Persona : {scores_factual_accuracy}")
-            print("#### Context Relevance Perosna", scores_context_relevance)
-            print("#### Factual Accuracy Perosna", scores_factual_accuracy)
-            #print("#### Response relevance Persona",scores_response_relevance)
-            vdb_summarized_reposnse_2= summarized_vdb_response_1(message=response_persona,question=vdb_response_2)
-            #print("###VBD Reponse####",vdb_summarized_reposnse_1)
-            persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_2)
-            #print(vdb_summarized_reposnse_1)
-            #assistant_input+="You can use this to answer about company or product"+vdb_summarized_reposnse_1
-            #print("#### VDB added to assistant input ####", assistant_input)
-            #persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
-        #for Auth purpose 
+    if "Yes" in response_customer :
+        vdb_response_1=knowledge_base.run(prompt)
+        data = [{
+            'question': prompt,
+            'context': vdb_response_1,
+            'response': persona_resp}]
+        eval_llm = EvalLLM(openai_api_key=OPENAI_API_KEY)
+        results = eval_llm.evaluate(data=data,
+                    checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
+        # Extract specific scores from the JSON objects
+        scores_context_relevance = [item["score_context_relevance"] for item in results]
+        scores_factual_accuracy = [item["score_factual_accuracy"] for item in results]
+        #scores_response_relevance = [item["score_response_relevance"] for item in results]
+        #st.write(f"Context Relevance Customer : {scores_context_relevance}")
+        #st.write(f"Factual Accuracy Customer : {scores_factual_accuracy}")
+        print("#### Context Relevance Customer", scores_context_relevance)
+        print("#### Factual Accuracy Customer", scores_factual_accuracy)
+        if scores_factual_accuracy < 0.5 :
+            vdb_summarized_reposnse_1= summarized_vdb_response_1(message=response_customer,question=vdb_response_1)
+            persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_1)
+        #print("#### Response relevance Customer",scores_response_relevance)
+
+    #if "Yes" in response_persona:
+    #    vdb_response_2=knowledge_base.run(persona_resp)
+    #    data = [{
+    #        'question': persona_resp,
+    #        'context': vdb_response_2,
+    #        'response': persona_resp}]
+    #    eval_llm = EvalLLM(openai_api_key=OPENAI_API_KEY)
+    #    results = eval_llm.evaluate(data=data,
+    #                checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
+    #    # Extract specific scores from the JSON objects
+    #    scores_context_relevance = [item["score_context_relevance"] for item in results]
+    #    scores_factual_accuracy = [item["score_factual_accuracy"] for item in results]
+        #scores_response_relevance = [item["score_response_relevance"] for item in results]
+    #    st.write(f"Context Relevance Persona : {scores_context_relevance}")
+    #   st.write(f"Factual Accuracy Persona : {scores_factual_accuracy}")
+    #    print("#### Context Relevance Perosna", scores_context_relevance)
+    #    print("#### Factual Accuracy Perosna", scores_factual_accuracy)
+        #print("#### Response relevance Persona",scores_response_relevance)
+    #    vdb_summarized_reposnse_2= summarized_vdb_response_1(message=response_persona,question=vdb_response_2)
+        #print("###VBD Reponse####",vdb_summarized_reposnse_1)
+    #    persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_2)
+        #print(vdb_summarized_reposnse_1)
+        #assistant_input+="You can use this to answer about company or product"+vdb_summarized_reposnse_1
+        #print("#### VDB added to assistant input ####", assistant_input)
+        #persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
+    #for Auth purpose 
     if auth=="Yes":
         assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional, Personalization and Sales of company'"
         persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
@@ -474,4 +492,3 @@ if st.button("Save to Cloud"):
         st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
     else:
         st.write("Please enter your User ID before saving.")
-
