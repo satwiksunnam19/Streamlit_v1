@@ -443,8 +443,19 @@ def chat(prompt):
         persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact,conversation_style,big_five_traits)
     #print(assistant_input)
     if '<END_OF_CONVERSATION>' in persona_resp:
-        persona_resp = persona_dialogue(persona_resp,persona=persona)
-        conversation_ended = True
+        user_random=random.randint(10,89376559)
+        if user_id:
+            csv_filename = save_conversation_to_csv(user_id + str(user_random), st.session_state.messages)
+            st.write(f"Saved to CSV file: {csv_filename}")
+            # Upload to Google Cloud Storage
+            bucket_name = 'chat-saves'
+            destination_blob_name = f'conversations/{csv_filename}'  # Modify the destination as needed
+            upload_to_google_cloud_storage(bucket_name, csv_filename, destination_blob_name)
+            st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
+            persona_resp = persona_dialogue(persona_resp,persona=persona)
+            conversation_ended = True
+        else:
+            print("Enter user id before saving conversation!")
     # Add the assistant's response to the conversation
     st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_resp,persona=persona)})
 
@@ -478,18 +489,3 @@ if prompt := st.chat_input("What is up?"):
         message_placeholder.markdown(full_response)
     # Add assistant response to chat history
     #st.session_state.messages.append({"role": "assistant", "content": full_response})
-user_random=random.randint(10,89376559)
-if st.button("Save to Cloud"):
-    if user_id:
-        # Save the conversation to a CSV file
-        csv_filename = save_conversation_to_csv(user_id+str(user_random),st.session_state.messages)
-        st.write(f"Saved to CSV file: {csv_filename}")
-        
-        # Upload to Google Cloud Storage
-        bucket_name = 'chat-saves'
-        destination_blob_name = f'conversations/{csv_filename}'  # Modify the destination as needed
-        upload_to_google_cloud_storage(bucket_name, csv_filename, destination_blob_name)
-        st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
-    else:
-        st.write("Please enter your User ID before saving.")
-
