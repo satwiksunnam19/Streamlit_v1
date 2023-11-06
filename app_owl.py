@@ -442,7 +442,7 @@ def chat(prompt):
         assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional, Personalization and Sales of company'"
         persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact,big_five_traits)
     #print(assistant_input)
-    if '<END_OF_CONVERSATION>' in persona_resp and user_id:
+    if '<END_OF_CONVERSATION>' in persona_resp and user_id :
         user_random=random.randint(10,89376559)
         csv_filename = save_conversation_to_csv(user_id + str(user_random), st.session_state.messages)
         st.write(f"Saved to CSV file: {csv_filename}")
