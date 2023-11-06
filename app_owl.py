@@ -101,8 +101,8 @@ conversation_prompt_gpt_4 = """
 
     Analyze the current conversation details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION> 
         Instructions: 
-        1. Mold responses considering the given persona and organization details. 
-        2. Steer the conversation to identify user needs and how Kluster can address those.
+        1. Mold responses considering the given persona and about_organization details. 
+        2. Steer the conversation to identify user needs and how organization can address those.
         3. You'll act like a {persona} who scored in the following way at the BIG FIVE Personality questionnarie. 
         3. For unrelated questions, provide the support contact number: {fallback_contact}.
         4. Only output the {persona}'s next message suitable to the conversation.
@@ -195,15 +195,14 @@ If ther's any relation give an "Yes" else "No"
 """
 
 fact_check_1_framework="""
-You need to analyse any company or product related information is present in the message or not ? 
+You need to analyse the below message and tell whether it has any {organization}'s or product or company related content. 
 {message}
 Steps you need to follow : 
 1. if it has the content related to company or product, tell us Yes/No. 
 """
 summarized_reposnse= """
-You need to summarize the given message considering the given question in 10-15 words.
+You need to re-phrase the given message in 10-15 words without loosing the context and meaning and flow in the message.
 {message}
-{question}
 """
 replace_product_company= """
 I'll give two messages and you need to replace company or product related stuff from the message_1 with message_2 meaningfully. 
@@ -249,12 +248,12 @@ def ceo_response(assitant_input, conversation):
     #print(assitant_input, conversation, ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input))
     return completion.choices[0].message["content"]
 
-def fact_check_1(customer_message):
-    completion =chat_completion(fact_check_1_framework.format(message=customer_message), user=" output Yes/No and also the generated question")
+def fact_check_1(customer_message,organization):
+    completion =chat_completion(fact_check_1_framework.format(message=customer_message,organization=organization), user=" output Yes/No and also the generated question")
     return completion.choices[0].message["content"]
 
-def summarized_vdb_response_1(message,question):
-    completion =chat_completion(summarized_reposnse.format(message=message, question=question), user=" output only the summarized content")
+def summarized_vdb_response_1(message):
+    completion =chat_completion(summarized_reposnse.format(message=message), user=" output only the summarized content")
     return completion.choices[0].message["content"]
 
 def replace_product_company_data(message_1, message_2):
@@ -281,7 +280,6 @@ def persona_response(assitant_input, conversation, persona, name, organization, 
         assitant_input=assitant_input, persona=persona, name=name, organization=organization,
         task=task, objective=objective, fallback_contact=fallback_contact,big_five_traits=big_five_traits), " Only output the {persona}'s response ".format(persona=persona))
     return completion.choices[0].message["content"]
-
 
 # Display the selected organization
 #st.write(f"Selected Organization: {organization}")
@@ -383,10 +381,11 @@ def chat(prompt):
     conversation_ended = False
     assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
     persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
+    print("original_response", persona_resp)
     auth=authorization_check(persona_resp,persona)
-    response_customer=fact_check_1(customer_message=prompt)
+    response_customer=fact_check_1(customer_message=prompt,organization=organization)
     #response_persona=fact_check_1(customer_message=persona_resp)
-    #print(response_customer)
+    print(response_customer)
     # for fact adding/checking through VDB
     if "Yes" in response_customer :
         vdb_response_1=knowledge_base.run(prompt)
@@ -407,8 +406,10 @@ def chat(prompt):
         print("#### Factual Accuracy Customer", scores_factual_accuracy)
         for score in scores_factual_accuracy:
             if score < 0.5 :
-                vdb_summarized_reposnse_1= summarized_vdb_response_1(message=response_customer,question=vdb_response_1)
+                vdb_summarized_reposnse_1= summarized_vdb_response_1(message=vdb_response_1)
+                print("vbd response", vdb_response_1)
                 persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_1)
+                print("replaced_perosna_resp",persona_resp)
         #print("#### Response relevance Customer",scores_response_relevance)
 
     #if "Yes" in response_persona:
@@ -441,20 +442,17 @@ def chat(prompt):
         assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional, Personalization and Sales of company'"
         persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact,big_five_traits)
     #print(assistant_input)
-    if '<END_OF_CONVERSATION>' in persona_resp:
+    if '<END_OF_CONVERSATION>' in persona_resp and user_id:
         user_random=random.randint(10,89376559)
-        if user_id:
-            csv_filename = save_conversation_to_csv(user_id + str(user_random), st.session_state.messages)
-            st.write(f"Saved to CSV file: {csv_filename}")
-            # Upload to Google Cloud Storage
-            bucket_name = 'chat-saves'
-            destination_blob_name = f'conversations/{csv_filename}'  # Modify the destination as needed
-            upload_to_google_cloud_storage(bucket_name, csv_filename, destination_blob_name)
-            st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
-            persona_resp = persona_dialogue(persona_resp,persona=persona)
-            conversation_ended = True
-        else:
-            print("Enter user id before saving conversation!")
+        csv_filename = save_conversation_to_csv(user_id + str(user_random), st.session_state.messages)
+        st.write(f"Saved to CSV file: {csv_filename}")
+        # Upload to Google Cloud Storage
+        bucket_name = 'chat-saves'
+        destination_blob_name = f'conversations/{csv_filename}'  # Modify the destination as needed
+        upload_to_google_cloud_storage(bucket_name, csv_filename, destination_blob_name)
+        st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
+        persona_resp = persona_dialogue(persona_resp,persona=persona)
+        conversation_ended = True
     # Add the assistant's response to the conversation
     st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_resp,persona=persona)})
 
@@ -464,6 +462,7 @@ def chat(prompt):
         st.session_state.messages.append({"role": "assistant", "content": "Conversation is ended!"})
     facts= fact_checker(persona,persona_resp)
     #print(facts)
+    print("persona_resp",persona_resp)
     return persona_resp
 
 # Accept user input
