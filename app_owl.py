@@ -383,7 +383,7 @@ def chat(prompt):
     conversation = [message["content"] for message in st.session_state.messages]
     conversation_ended = False
     assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
-    persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
+    persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,conversation_style,big_five_traits)
     auth=authorization_check(persona_resp,persona)
     response_customer=fact_check_1(customer_message=prompt)
     #response_persona=fact_check_1(customer_message=persona_resp)
@@ -439,7 +439,7 @@ def chat(prompt):
     #for Auth purpose 
     if auth=="Yes":
         assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional, Personalization and Sales of company'"
-        persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
+        persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact,conversation_style,big_five_traits)
     #print(assistant_input)
     if '<END_OF_CONVERSATION>' in persona_resp:
         persona_resp = persona_dialogue(persona_resp,persona=persona)
@@ -491,3 +491,4 @@ if st.button("Save to Cloud"):
         st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
     else:
         st.write("Please enter your User ID before saving.")
+
