@@ -11,7 +11,7 @@ from gcloud import storage
 from io import StringIO
 from oauth2client.service_account import ServiceAccountCredentials
 from uptrain import EvalLLM, Evals
-from config import set_organization
+from config import set_organization,get_organization
 import json
 
 OPENAI_API_KEY = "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"
@@ -45,13 +45,27 @@ credentials = ServiceAccountCredentials.from_json_keyfile_dict(credentials_dict)
 client = storage.Client(credentials=credentials, project='round-logic-390012') 
 
 # List of organizations
-organizations = ["Topmate"]
+organizations = ["Topmate", "Swiggy"]
 organization_con= st.empty()
 
 # Create a dropdown menu for selecting the organization
 organization = organization_con.selectbox("Select Organization", organizations)
 
-set_organization(organization)
+organization = get_organization()
+
+# Create a button to update the organization
+update_button = st.button("Update Organization")
+
+# Check if the button is clicked
+if update_button:
+    new_organization = st.selectbox("Select Organization", ["Topmate", "Swiggy", "Zomato", "Microsoft"])
+
+    # Check if the organization has changed
+    if new_organization != organization:
+        set_organization(new_organization)
+        st.experimental_rerun()
+
+#set_organization(organization)
 
 from knowledge_base import knowledge_base 
 
@@ -406,9 +420,10 @@ def chat(prompt):
         #st.write(f"Factual Accuracy Customer : {scores_factual_accuracy}")
         print("#### Context Relevance Customer", scores_context_relevance)
         print("#### Factual Accuracy Customer", scores_factual_accuracy)
-        if scores_factual_accuracy < 0.5 :
-            vdb_summarized_reposnse_1= summarized_vdb_response_1(message=response_customer,question=vdb_response_1)
-            persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_1)
+        for score in scores_factual_accuracy:
+            if score < 0.5 :
+                vdb_summarized_reposnse_1= summarized_vdb_response_1(message=response_customer,question=vdb_response_1)
+                persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_1)
         #print("#### Response relevance Customer",scores_response_relevance)
 
     #if "Yes" in response_persona:
@@ -478,7 +493,7 @@ if prompt := st.chat_input("What is up?"):
     # Add assistant response to chat history
     #st.session_state.messages.append({"role": "assistant", "content": full_response})
 user_random=random.randint(10,89376559)
-if st.button("Save to Cloud"):
+if st.button("Save the conversation to Cloud"):
     if user_id:
         # Save the conversation to a CSV file
         csv_filename = save_conversation_to_csv(user_id+str(user_random),st.session_state.messages)
