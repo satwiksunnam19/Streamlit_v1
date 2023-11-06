@@ -92,7 +92,6 @@ conversation_prompt_gpt_4 = """
     Organization's Name: {organization}
     Task: {task}
     Objective: {objective}
-    Conversation Style : {conversation_style}
     BIG FIVE Personality  : {big_five_traits}
     Current Conversation Details:
         {conversation}
@@ -273,14 +272,14 @@ def task_filter(baseline_task):
 def persona_dialogue(dialogue, persona):
     return "{persona}:- ".format(persona=persona) + dialogue 
 
-def persona_response(assitant_input, conversation, persona, name, organization, task, objective, fallback_contact,conversation_style,big_five_traits):
+def persona_response(assitant_input, conversation, persona, name, organization, task, objective, fallback_contact,big_five_traits):
     global total_input_tokens
     total_input_tokens += num_tokens_from_string(conversation_prompt_gpt_4.format(conversation=conversation, 
         assitant_input=assitant_input, persona=persona, name=name, organization=organization,
-        task=task, objective=objective, fallback_contact=fallback_contact,conversation_style=conversation_style,big_five_traits=big_five_traits)+" Only output the {persona}'s response ".format(persona=persona))
+        task=task, objective=objective, fallback_contact=fallback_contact,big_five_traits=big_five_traits)+" Only output the {persona}'s response ".format(persona=persona))
     completion = chat_completion(conversation_prompt_gpt_4.format(conversation=conversation, 
         assitant_input=assitant_input, persona=persona, name=name, organization=organization,
-        task=task, objective=objective, fallback_contact=fallback_contact,conversation_style=conversation_style,big_five_traits=big_five_traits), " Only output the {persona}'s response ".format(persona=persona))
+        task=task, objective=objective, fallback_contact=fallback_contact,big_five_traits=big_five_traits), " Only output the {persona}'s response ".format(persona=persona))
     return completion.choices[0].message["content"]
 
 
@@ -348,7 +347,7 @@ task = st.text_input("Task:" ,disabled=st.session_state.disabled)
 task = task_filter(task)
 objective = st.text_input("Objective of the Task:", disabled=st.session_state.disabled)
 objective = objective_filter(objective)
-conversation_style = st.text_input("Conversation style of persona:", disabled=st.session_state.disabled)
+#conversation_style = st.text_input("Conversation style of persona:", disabled=st.session_state.disabled)
 fallback_contact = st.text_input("Fallback Human Persona Contact:", disabled=st.session_state.disabled, on_change=disable)
 
 fact_checker_prompt= """
@@ -383,7 +382,7 @@ def chat(prompt):
     conversation = [message["content"] for message in st.session_state.messages]
     conversation_ended = False
     assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
-    persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,conversation_style,big_five_traits)
+    persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
     auth=authorization_check(persona_resp,persona)
     response_customer=fact_check_1(customer_message=prompt)
     #response_persona=fact_check_1(customer_message=persona_resp)
@@ -440,7 +439,7 @@ def chat(prompt):
     #for Auth purpose 
     if auth=="Yes":
         assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional, Personalization and Sales of company'"
-        persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact,conversation_style,big_five_traits)
+        persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact,big_five_traits)
     #print(assistant_input)
     if '<END_OF_CONVERSATION>' in persona_resp:
         user_random=random.randint(10,89376559)
