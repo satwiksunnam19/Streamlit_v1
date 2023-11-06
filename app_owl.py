@@ -11,7 +11,7 @@ from gcloud import storage
 from io import StringIO
 from oauth2client.service_account import ServiceAccountCredentials
 from uptrain import EvalLLM, Evals
-from config import set_organization,get_organization
+from config import set_organization
 import json
 
 OPENAI_API_KEY = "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"
@@ -45,27 +45,13 @@ credentials = ServiceAccountCredentials.from_json_keyfile_dict(credentials_dict)
 client = storage.Client(credentials=credentials, project='round-logic-390012') 
 
 # List of organizations
-organizations = ["Topmate", "Swiggy"]
+organizations = ["Topmate"]
 organization_con= st.empty()
 
 # Create a dropdown menu for selecting the organization
 organization = organization_con.selectbox("Select Organization", organizations)
 
-organization = get_organization()
-
-# Create a button to update the organization
-update_button = st.button("Update Organization")
-
-# Check if the button is clicked
-if update_button:
-    new_organization = st.selectbox("Select Organization", ["Topmate", "Swiggy", "Zomato", "Microsoft"])
-
-    # Check if the organization has changed
-    if new_organization != organization:
-        set_organization(new_organization)
-        st.experimental_rerun()
-
-#set_organization(organization)
+set_organization(organization)
 
 from knowledge_base import knowledge_base 
 
@@ -493,7 +479,7 @@ if prompt := st.chat_input("What is up?"):
     # Add assistant response to chat history
     #st.session_state.messages.append({"role": "assistant", "content": full_response})
 user_random=random.randint(10,89376559)
-if st.button("Save the conversation to Cloud"):
+if st.button("Save to Cloud"):
     if user_id:
         # Save the conversation to a CSV file
         csv_filename = save_conversation_to_csv(user_id+str(user_random),st.session_state.messages)
