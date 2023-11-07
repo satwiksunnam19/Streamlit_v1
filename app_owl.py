@@ -86,28 +86,56 @@ user_id = st.text_input("Enter Your User ID:")
 total_input_tokens = 0
 total_output_tokens = 0
 
-conversation_prompt_gpt_4 = """
-    Designation: {persona} 
+conversation_prompt_gpt_4_without_company_data = """
+    Designation: {persona}
     Name: {name}
     Organization's Name: {organization}
     Task: {task}
     Objective: {objective}
-    BIG FIVE Personality  : {big_five_traits}
+
     Current Conversation Details:
         {conversation}
 
     Conversation Analysis:
         {assitant_input}
 
-    Analyze the current conversation details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION> 
-        Instructions: 
-        1. Mold responses considering the given persona and about_organization details. 
-        2. Steer the conversation to identify user needs and how organization can address those.
-        3. You'll act like a {persona} who scored in the following way at the BIG FIVE Personality questionnarie. 
-        3. For unrelated questions, provide the support contact number: {fallback_contact}.
-        4. Only output the {persona}'s next message suitable to the conversation.
-        5. Assess the customer's emotions based on their message and adjust the {persona}'s response accordingly to be Conversation Style.
+    RESPOND WITH <END_OF_CONVERSATION> IF NEXT MESSAGE IS NOT NEEDED
 
+    Instructions: 
+        1. Mold responses considering the given personal, product, and organization details. 
+        2. Steer the conversation to identify user needs and how Kluster can address those.
+        3. For unrelated questions, provide the support contact number: {fallback_contact}
+        4. Only output the {persona}'s next message suitable to the conversation 
+
+    Formatting Instructions:
+        1. Ensure responses convey essential information concisely.
+        2. Keep the conversation tone friendly and interactive.
+        3. Limit responses within 20 words
+"""
+conversation_prompt_gpt_4_with_company_data = """
+    Designation: {persona}
+    Name: {name}
+    Organization's Name: {organization}
+    Task: {task}
+    Objective: {objective}
+
+    Current Conversation Details:
+        {conversation}
+
+    Conversation Analysis:
+        {assitant_input}
+        
+    You can use the below organizations details :
+    
+    {organization_details}
+    
+    RESPOND WITH <END_OF_CONVERSATION> IF NEXT MESSAGE IS NOT NEEDED
+
+    Instructions: 
+        1. Mold responses considering the given personal, product, and organization details. 
+        2. Steer the conversation to identify user needs and how Kluster can address those.
+        3. For unrelated questions, provide the support contact number: {fallback_contact}
+        4. Only output the {persona}'s next message suitable to the conversation 
 
     Formatting Instructions:
         1. Ensure responses convey essential information concisely.
@@ -271,14 +299,24 @@ def task_filter(baseline_task):
 def persona_dialogue(dialogue, persona):
     return "{persona}:- ".format(persona=persona) + dialogue 
 
-def persona_response(assitant_input, conversation, persona, name, organization, task, objective, fallback_contact,big_five_traits):
+def persona_response_without_organization(assitant_input, conversation, persona, name, organization, task, objective, fallback_contact,big_five_traits):
     global total_input_tokens
-    total_input_tokens += num_tokens_from_string(conversation_prompt_gpt_4.format(conversation=conversation, 
+    total_input_tokens += num_tokens_from_string(conversation_prompt_gpt_4_without_company_data.format(conversation=conversation, 
         assitant_input=assitant_input, persona=persona, name=name, organization=organization,
         task=task, objective=objective, fallback_contact=fallback_contact,big_five_traits=big_five_traits)+" Only output the {persona}'s response ".format(persona=persona))
-    completion = chat_completion(conversation_prompt_gpt_4.format(conversation=conversation, 
+    completion = chat_completion(conversation_prompt_gpt_4_without_company_data.format(conversation=conversation, 
         assitant_input=assitant_input, persona=persona, name=name, organization=organization,
         task=task, objective=objective, fallback_contact=fallback_contact,big_five_traits=big_five_traits), " Only output the {persona}'s response ".format(persona=persona))
+    return completion.choices[0].message["content"]
+
+def persona_response_with_organization(assitant_input, conversation, persona, name, organization, task, objective, fallback_contact,big_five_traits,organization_details):
+    global total_input_tokens
+    total_input_tokens += num_tokens_from_string(conversation_prompt_gpt_4_with_company_data.format(conversation=conversation, 
+        assitant_input=assitant_input, persona=persona, name=name, organization=organization,
+        task=task, objective=objective, fallback_contact=fallback_contact,big_five_traits=big_five_traits,organization_details=organization_details)+" Only output the {persona}'s response ".format(persona=persona))
+    completion = chat_completion(conversation_prompt_gpt_4_with_company_data.format(conversation=conversation, 
+        assitant_input=assitant_input, persona=persona, name=name, organization=organization,
+        task=task, objective=objective, fallback_contact=fallback_contact,big_five_traits=big_five_traits,organization_details=organization_details), " Only output the {persona}'s response ".format(persona=persona))
     return completion.choices[0].message["content"]
 
 # Display the selected organization
@@ -380,7 +418,7 @@ def chat(prompt):
     conversation = [message["content"] for message in st.session_state.messages]
     conversation_ended = False
     assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
-    persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
+    persona_resp = persona_response_without_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
     print("original_response", persona_resp)
     auth=authorization_check(persona_resp,persona)
     response_customer=fact_check_1(customer_message=prompt,organization=organization)
@@ -389,6 +427,8 @@ def chat(prompt):
     # for fact adding/checking through VDB
     if "Yes" in response_customer :
         vdb_response_1=knowledge_base.run(prompt)
+        persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,vdb_response_1)
+        print("persona_resp_after_adding_company_stuff_to_prompt",persona_resp)
         data = [{
             'question': prompt,
             'context': vdb_response_1,
@@ -440,7 +480,7 @@ def chat(prompt):
     #for Auth purpose 
     if auth=="Yes":
         assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional, Personalization and Sales of company'"
-        persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact,big_five_traits)
+        persona_resp = persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact,big_five_traits,vdb_response_1)
     #print(assistant_input)
     if '<END_OF_CONVERSATION>' in persona_resp and user_id :
         user_random=random.randint(10,89376559)
@@ -487,3 +527,5 @@ if prompt := st.chat_input("What is up?"):
         message_placeholder.markdown(full_response)
     # Add assistant response to chat history
     #st.session_state.messages.append({"role": "assistant", "content": full_response})
+
+#added 
