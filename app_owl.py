@@ -509,7 +509,6 @@ def chat(prompt):
 if prompt := st.chat_input("What is up?"):
     # Add user message to chat history
     #st.session_state.messages.append({"role": "user", "content": customer_dialogue(prompt)})
-    # Display user message in chat message container
     with st.chat_message("user"):
         st.markdown(prompt)
 
@@ -528,4 +527,3 @@ if prompt := st.chat_input("What is up?"):
     # Add assistant response to chat history
     #st.session_state.messages.append({"role": "assistant", "content": full_response})
 
-#added 
