@@ -6,7 +6,7 @@ from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain.embeddings.openai import OpenAIEmbeddings
 from langchain.vectorstores import Chroma
 from langchain.prompts import PromptTemplate
-from langchain.llms import OpenAI
+from langchain.chat_models import ChatOpenAI
 from langchain.schema.runnable import RunnablePassthrough
 from langchain.document_loaders import TextLoader
 from chat_utils import retrieve_chat_history
@@ -35,7 +35,8 @@ credentials = ServiceAccountCredentials.from_json_keyfile_dict(credentials_dict)
 OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 
-llm = OpenAI(model_name="gpt-3.5-turbo", temperature=0)
+
+llm = ChatOpenAI(model_name="gpt-3.5-turbo", temperature=0)
 
 template = """Use the following pieces of context to answer the question at the end. 
 If you don't know the answer, just say that you don't know, don't try to make up an answer. 
