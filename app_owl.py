@@ -12,6 +12,7 @@ from io import StringIO
 from oauth2client.service_account import ServiceAccountCredentials
 from uptrain import EvalLLM, Evals
 from config import set_organization
+from chat_utils import update_chat_history
 import json
 
 OPENAI_API_KEY = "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"
@@ -106,7 +107,8 @@ conversation_prompt_gpt_4_without_company_data = """
         2. Steer the conversation to identify user needs and how Kluster can address those.
         3. For unrelated questions, provide the support contact number: {fallback_contact}
         4. Only output the {persona}'s next message suitable to the conversation 
-
+        5.If you don't know the answer, just say that you don't know, don't try to make up an answer. 
+    
     Formatting Instructions:
         1. Ensure responses convey essential information concisely.
         2. Keep the conversation tone friendly and interactive.
@@ -136,7 +138,8 @@ conversation_prompt_gpt_4_with_company_data = """
         2. Steer the conversation to identify user needs and how Kluster can address those.
         3. For unrelated questions, provide the support contact number: {fallback_contact}
         4. Only output the {persona}'s next message suitable to the conversation 
-
+        5.If you don't know the answer, just say that you don't know, don't try to make up an answer. 
+    
     Formatting Instructions:
         1. Ensure responses convey essential information concisely.
         2. Keep the conversation tone friendly and interactive.
@@ -165,6 +168,7 @@ ceo_system_gpt_4 = """
         3. For unrelated questions, provide the support contact number: +91-9870857516
         4. Only output the CEO's next message suitable to the conversation 
         5. Assess the customer's emotions based on their message and adjust the CEO's response accordingly to be Conversation Style.
+        6.If you don't know the answer, just say that you don't know, don't try to make up an answer. 
     
     Formatting Instructions:
         1. Ensure responses convey essential information concisely.
@@ -219,14 +223,15 @@ Steps to follow for giving the fact score.
 1. Analyze  the message given below and give whether it's having any relation with Label 1.
 {ceo_message}
 Things To Remember:
-If ther's any relation give an "Yes" else "No"
+If there's any relation give a "Yes" else "No"
 """
-
 fact_check_1_framework="""
-You need to analyse the below message and tell whether it has any {organization}'s or product or company related content. 
-{message}
-Steps you need to follow : 
-1. if it has the content related to company or product, tell us Yes/No. 
+You need to access only the CUSTOMER messages and analyze the given conversation and find any compnay or product related context in the conversation and generate a question related to it 
+{conversation}
+steps to follow: 
+1. access the CUSTOMER messages.
+2. Analyze whether the CUSTOMER messages have any company/product related questions, tell us Yes/No.
+3. Generate a question corresponding to company/product query you've observed in the Customer Messages.
 """
 summarized_reposnse= """
 You need to re-phrase the given message in 10-15 words without loosing the context and meaning and flow in the message.
@@ -276,8 +281,8 @@ def ceo_response(assitant_input, conversation):
     #print(assitant_input, conversation, ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input))
     return completion.choices[0].message["content"]
 
-def fact_check_1(customer_message,organization):
-    completion =chat_completion(fact_check_1_framework.format(message=customer_message,organization=organization), user=" output Yes/No and also the generated question")
+def fact_check_1(conversation):
+    completion =chat_completion(fact_check_1_framework.format(conversation=conversation), user=" output Yes/No and also the generated question")
     return completion.choices[0].message["content"]
 
 def summarized_vdb_response_1(message):
@@ -417,39 +422,45 @@ def chat(prompt):
     st.session_state.messages.append({"role": "user", "content": customer_dialogue(prompt)})
     conversation = [message["content"] for message in st.session_state.messages]
     conversation_ended = False
+    vdb_response_1=knowledge_base.invoke(prompt)
+    update_chat_history(prompt,str(vdb_response_1))
     assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
-    persona_resp = persona_response_without_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
-    print("original_response", persona_resp)
-    auth=authorization_check(persona_resp,persona)
-    response_customer=fact_check_1(customer_message=prompt,organization=organization)
-    #response_persona=fact_check_1(customer_message=persona_resp)
-    print(response_customer)
-    # for fact adding/checking through VDB
-    if "Yes" in response_customer :
-        vdb_response_1=knowledge_base.run(prompt)
+    if "I don't know" in str(vdb_response_1) :
+        persona_resp = persona_response_without_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
+    else: 
         persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,vdb_response_1)
-        print("persona_resp_after_adding_company_stuff_to_prompt",persona_resp)
-        data = [{
-            'question': prompt,
-            'context': vdb_response_1,
-            'response': persona_resp}]
-        eval_llm = EvalLLM(openai_api_key=OPENAI_API_KEY)
-        results = eval_llm.evaluate(data=data,
-                    checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
-        # Extract specific scores from the JSON objects
-        scores_context_relevance = [item["score_context_relevance"] for item in results]
-        scores_factual_accuracy = [item["score_factual_accuracy"] for item in results]
-        #scores_response_relevance = [item["score_response_relevance"] for item in results]
-        #st.write(f"Context Relevance Customer : {scores_context_relevance}")
-        #st.write(f"Factual Accuracy Customer : {scores_factual_accuracy}")
-        print("#### Context Relevance Customer", scores_context_relevance)
-        print("#### Factual Accuracy Customer", scores_factual_accuracy)
-        for score in scores_factual_accuracy:
-            if score < 0.5 :
-                vdb_summarized_reposnse_1= summarized_vdb_response_1(message=vdb_response_1)
-                print("vbd response", vdb_response_1)
-                persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_1)
-                print("replaced_perosna_resp",persona_resp)
+    #print("original_response", persona_resp)
+    auth=authorization_check(persona_resp,persona)
+    #vdb_response_1=knowledge_base.invoke(prompt)
+    #response_customer=fact_check_1(conversation=conversation)
+    #response_persona=fact_check_1(customer_message=persona_resp)
+    #print(response_customer)
+    # for fact adding/checking through VDB 
+    #if "I don't know" in str(vdb_response_1) :
+        #vdb_response_1=knowledge_base.invoke(response_customer)
+    #    persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,vdb_response_1)
+        # print("persona_resp_after_adding_company_stuff_to_prompt",persona_resp)
+    data = [{
+        'question': prompt,
+        'context': str(vdb_response_1),
+        'response': persona_resp}]
+    eval_llm = EvalLLM(openai_api_key=OPENAI_API_KEY)
+    results = eval_llm.evaluate(data=data,
+                checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
+    # Extract specific scores from the JSON objects
+    scores_context_relevance = [item["score_context_relevance"] for item in results]
+    scores_factual_accuracy = [item["score_factual_accuracy"] for item in results]
+    #scores_response_relevance = [item["score_response_relevance"] for item in results]
+    #st.write(f"Context Relevance Customer : {scores_context_relevance}")
+    #st.write(f"Factual Accuracy Customer : {scores_factual_accuracy}")
+    print("#### Context Relevance Customer", scores_context_relevance)
+    print("#### Factual Accuracy Customer", scores_factual_accuracy)
+        #for score in scores_factual_accuracy:
+        #    if score < 0.5 :
+        #        vdb_summarized_reposnse_1= summarized_vdb_response_1(message=vdb_response_1)
+        #        print("vbd response", vdb_response_1)
+        #        persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_1)
+        #        print("replaced_perosna_resp",persona_resp)
         #print("#### Response relevance Customer",scores_response_relevance)
 
     #if "Yes" in response_persona:
@@ -502,13 +513,14 @@ def chat(prompt):
         st.session_state.messages.append({"role": "assistant", "content": "Conversation is ended!"})
     facts= fact_checker(persona,persona_resp)
     #print(facts)
-    print("persona_resp",persona_resp)
+    #print("persona_resp",persona_resp)
     return persona_resp
 
 # Accept user input
 if prompt := st.chat_input("What is up?"):
     # Add user message to chat history
     #st.session_state.messages.append({"role": "user", "content": customer_dialogue(prompt)})
+    # Display user message in chat message container
     with st.chat_message("user"):
         st.markdown(prompt)
 
@@ -526,4 +538,3 @@ if prompt := st.chat_input("What is up?"):
         message_placeholder.markdown(full_response)
     # Add assistant response to chat history
     #st.session_state.messages.append({"role": "assistant", "content": full_response})
-

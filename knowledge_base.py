@@ -1,14 +1,14 @@
-__import__('pysqlite3')
-import sys
-sys.modules['sqlite3'] = sys.modules.pop('pysqlite3')
-
-from langchain.text_splitter import CharacterTextSplitter
+from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain.embeddings.openai import OpenAIEmbeddings
-from langchain.chains import RetrievalQA
 from langchain.vectorstores import Chroma
-from langchain.llms import OpenAI
+from langchain.prompts import PromptTemplate
+from langchain.chat_models import ChatOpenAI
+from langchain.schema.runnable import RunnablePassthrough
+from langchain.document_loaders import TextLoader
+from chat_utils import retrieve_chat_history
 import os 
 from gcloud import storage
+import tempfile
 from io import StringIO
 from config import get_organization
 from oauth2client.service_account import ServiceAccountCredentials
@@ -31,6 +31,18 @@ credentials = ServiceAccountCredentials.from_json_keyfile_dict(credentials_dict)
 OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 
+
+llm = ChatOpenAI(model_name="gpt-3.5-turbo", temperature=0)
+
+template = """Use the following pieces of context to answer the question at the end. 
+If you don't know the answer, just say that you don't know, don't try to make up an answer. 
+Use three sentences maximum and keep the answer as concise as possible. 
+{context}
+Question: {question}
+Helpful Answer:"""
+
+rag_prompt_custom = PromptTemplate.from_template(template)
+
 def setup_knowledge_base(gcs_bucket_name: str, gcs_file_path: str):
     # Initialize the GCS client
     storage_client = storage.Client(credentials=credentials, project='round-logic-390012') 
@@ -43,22 +55,33 @@ def setup_knowledge_base(gcs_bucket_name: str, gcs_file_path: str):
 
     # Download the content of the GCS file
     product_catalog = blob.download_as_string()
-    product_catalog= product_catalog.decode("utf-8") 
-
-    text_splitter = CharacterTextSplitter(chunk_size=10, chunk_overlap=0)
-    texts = text_splitter.split_text(product_catalog)
+    product_catalog= product_catalog.decode("utf-8")
+    with tempfile.NamedTemporaryFile(mode='w', delete=False) as temp_file:
+        temp_file.write(product_catalog)
+    temp_file_path = temp_file.name
+    loader = TextLoader(temp_file_path)
+    data = loader.load()
+    #text_splitter = CharacterTextSplitter(chunk_size=400, chunk_overlap=0)
+    #texts = text_splitter.split_text(product_catalog)
+    text_splitter = RecursiveCharacterTextSplitter()
+    all_splits = text_splitter.split_documents(data)
+    vectorstore = Chroma.from_documents(documents=all_splits, embedding=OpenAIEmbeddings(model="text-embedding-ada-002"),collection_metadata={"hnsw:space": "cosine"})
+    #print(retrieve_chat_history())
+    rag_chain = (
+        {"context":vectorstore.as_retriever(search_type="mmr", search_kwargs={'k': 4, 'lambda_mult': 0.25}), "question": RunnablePassthrough()} | rag_prompt_custom | llm
+        )
+    return rag_chain
     #print(texts)
-    llm = OpenAI(temperature=0)
-    embeddings = OpenAIEmbeddings()
-    docsearch = Chroma.from_texts(
-        texts, embeddings, collection_name="product-knowledge-base"
-    )
-    print(texts)
-    knowledge_base = RetrievalQA.from_chain_type(
-        llm=llm, chain_type="stuff", retriever=docsearch.as_retriever()
-    )
-
-    return knowledge_base
+    #llm = OpenAI(temperature=0)
+    #embeddings = OpenAIEmbeddings(model="text-embedding-ada-002")
+    #docsearch = Chroma.from_texts(
+    #    texts, embeddings, collection_name="product-knowledge-base"
+    #)
+    #print(texts)
+    #knowledge_base = RetrievalQA.from_chain_type(
+    #    llm=llm, chain_type="stuff", retriever=docsearch.as_retriever()
+    #)
+    #return knowledge_base
 
 # Continuously check for updates
 organization = get_organization()
