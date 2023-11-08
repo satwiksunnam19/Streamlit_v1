@@ -54,7 +54,7 @@ organization = organization_con.selectbox("Select Organization", organizations)
 
 set_organization(organization)
 
-from knowledge_base import knowledge_base 
+from knowledge_base import knowledge_base, use_generation
 
 # Function to upload a file to Google Cloud Storage
 def upload_to_google_cloud_storage(bucket_name, source_file_name, destination_blob_name):
@@ -255,7 +255,7 @@ def persona_dialogue(dialogue, persona):
 def chat_completion(system, user):
     # gpt-3.5-turbo
     completion = openai.ChatCompletion.create(
-            model="gpt-4",
+            model="gpt-4-1106-preview",
             temperature=1,
             messages=[
                 {"role": "system", "content": system},
@@ -421,14 +421,36 @@ def chat(prompt):
     conversation_ended = False
     st.session_state.messages.append({"role": "user", "content": customer_dialogue(prompt)})
     conversation = [message["content"] for message in st.session_state.messages]
-    conversation_ended = False
-    vdb_response_1=knowledge_base.invoke(prompt)
-    update_chat_history(prompt,str(vdb_response_1))
-    assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
-    if "I don't know" in str(vdb_response_1) :
-        persona_resp = persona_response_without_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
-    else: 
-        persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,vdb_response_1)
+    if use_generation==True:
+        vdb_response_1=knowledge_base.invoke(prompt)
+        print(vdb_response_1)
+        update_chat_history(prompt,str(vdb_response_1))
+        assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
+        if "I don't know" in str(vdb_response_1) :
+            print("####",assistant_input)
+            persona_resp = persona_response_without_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
+        else: 
+            print("###", assistant_input)
+            persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,str(vdb_response_1))
+        #print("original_response", persona_resp)
+    else:
+        vdb_response_1=knowledge_base.similarity_search_with_relevance_scores(prompt)
+        if vdb_response_1:
+            first_result = vdb_response_1[0]
+            content, relevance_score = first_result
+            update_chat_history(prompt,str(content))
+            assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
+            if float(relevance_score)<0.8:
+                persona_resp = persona_response_without_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
+            elif float(relevance_score)>0.8:
+                persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,content)
+
+    #update_chat_history(prompt,str(vdb_response_1))
+    #assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
+    #if "I don't know" in str(vdb_response_1) :
+    #    persona_resp = persona_response_without_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
+    #else: 
+    #    persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,vdb_response_1)
     #print("original_response", persona_resp)
     auth=authorization_check(persona_resp,persona)
     #vdb_response_1=knowledge_base.invoke(prompt)
@@ -441,18 +463,18 @@ def chat(prompt):
     #    persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,vdb_response_1)
         # print("persona_resp_after_adding_company_stuff_to_prompt",persona_resp)
     data = [{
-        'question': prompt,
-        'context': str(vdb_response_1),
-        'response': persona_resp}]
+         'question': prompt,
+         'context': str(vdb_response_1),
+         'response': persona_resp}]
     eval_llm = EvalLLM(openai_api_key=OPENAI_API_KEY)
     results = eval_llm.evaluate(data=data,
-                checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
-    # Extract specific scores from the JSON objects
+                 checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
+     # Extract specific scores from the JSON objects
     scores_context_relevance = [item["score_context_relevance"] for item in results]
     scores_factual_accuracy = [item["score_factual_accuracy"] for item in results]
-    #scores_response_relevance = [item["score_response_relevance"] for item in results]
-    #st.write(f"Context Relevance Customer : {scores_context_relevance}")
-    #st.write(f"Factual Accuracy Customer : {scores_factual_accuracy}")
+    # #scores_response_relevance = [item["score_response_relevance"] for item in results]
+    # #st.write(f"Context Relevance Customer : {scores_context_relevance}")
+    # #st.write(f"Factual Accuracy Customer : {scores_factual_accuracy}")
     print("#### Context Relevance Customer", scores_context_relevance)
     print("#### Factual Accuracy Customer", scores_factual_accuracy)
         #for score in scores_factual_accuracy:

@@ -36,10 +36,10 @@ OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 
 
-llm = ChatOpenAI(model_name="gpt-3.5-turbo", temperature=0)
+llm = ChatOpenAI(model_name="gpt-4-1106-preview", temperature=0)
 
 template = """Use the following pieces of context to answer the question at the end. 
-If you don't know the answer, just say that you don't know, don't try to make up an answer. 
+If you don't know the answer, just say that "I don't know", don't try to make up an answer. 
 Use three sentences maximum and keep the answer as concise as possible. 
 {context}
 Question: {question}
@@ -47,7 +47,8 @@ Helpful Answer:"""
 
 rag_prompt_custom = PromptTemplate.from_template(template)
 
-def setup_knowledge_base(gcs_bucket_name: str, gcs_file_path: str):
+def setup_knowledge_base_with_generation(gcs_bucket_name: str, gcs_file_path: str):
+    print("#####using Generation#####")
     # Initialize the GCS client
     storage_client = storage.Client(credentials=credentials, project='round-logic-390012') 
 
@@ -71,6 +72,7 @@ def setup_knowledge_base(gcs_bucket_name: str, gcs_file_path: str):
     all_splits = text_splitter.split_documents(data)
     vectorstore = Chroma.from_documents(documents=all_splits, embedding=OpenAIEmbeddings(model="text-embedding-ada-002"),collection_metadata={"hnsw:space": "cosine"})
     #print(retrieve_chat_history())
+
     rag_chain = (
         {"context":vectorstore.as_retriever(search_type="mmr", search_kwargs={'k': 4, 'lambda_mult': 0.25}), "question": RunnablePassthrough()} | rag_prompt_custom | llm
         )
@@ -88,12 +90,44 @@ def setup_knowledge_base(gcs_bucket_name: str, gcs_file_path: str):
     #return knowledge_base
 
 # Continuously check for updates
+
+def setup_knowledge_base_no_generation(gcs_bucket_name: str, gcs_file_path: str):
+    print("####using no_generation######")
+    # Initialize the GCS client
+    storage_client = storage.Client(credentials=credentials, project='round-logic-390012') 
+
+    # Get a reference to the GCS bucket
+    bucket = storage_client.bucket(gcs_bucket_name)
+
+    # Get a blob (file) from the bucket
+    blob = bucket.blob(gcs_file_path)
+
+    # Download the content of the GCS file
+    product_catalog = blob.download_as_string()
+    product_catalog= product_catalog.decode("utf-8")
+    with tempfile.NamedTemporaryFile(mode='w', delete=False) as temp_file:
+        temp_file.write(product_catalog)
+    temp_file_path = temp_file.name
+    loader = TextLoader(temp_file_path)
+    data = loader.load()
+    #text_splitter = CharacterTextSplitter(chunk_size=400, chunk_overlap=0)
+    #texts = text_splitter.split_text(product_catalog)
+    text_splitter = RecursiveCharacterTextSplitter()
+    all_splits = text_splitter.split_documents(data)
+    vectorstore = Chroma.from_documents(documents=all_splits, embedding=OpenAIEmbeddings(model="text-embedding-ada-002"),collection_metadata={"hnsw:space": "cosine"})
+    return vectorstore
+
 organization = get_organization()
 
 print("organization",organization)
-def update_knowledge_base(organization):
-    gcs_bucket_name = 'chat-saves'
-    gcs_file_path = f'conversations/{organization}.txt'
-    return setup_knowledge_base(gcs_bucket_name, gcs_file_path)
 
-knowledge_base = update_knowledge_base(organization)
+def setup_knowledge_base(gcs_bucket_name: str, gcs_file_path:str, use_generation=True):
+    if use_generation:
+        return setup_knowledge_base_with_generation(gcs_bucket_name, gcs_file_path)
+    else:
+        return setup_knowledge_base_no_generation(gcs_bucket_name, gcs_file_path)
+
+gcs_bucket_name = 'chat-saves'
+gcs_file_path = f'conversations/{organization}.txt'
+use_generation = True
+knowledge_base = setup_knowledge_base(gcs_bucket_name, gcs_file_path, use_generation)
