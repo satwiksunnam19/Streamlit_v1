@@ -129,5 +129,5 @@ def setup_knowledge_base(gcs_bucket_name: str, gcs_file_path:str, use_generation
 
 gcs_bucket_name = 'chat-saves'
 gcs_file_path = f'conversations/{organization}.txt'
-use_generation = True
+use_generation = False
 knowledge_base = setup_knowledge_base(gcs_bucket_name, gcs_file_path, use_generation)
