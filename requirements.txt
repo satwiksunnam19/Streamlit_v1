@@ -1,6 +1,6 @@
 pydantic
-langchain 
-openai 
+langchain == 0.0.330
+openai == 0.28.1 
 streamlit
 pandas
 gcloud
