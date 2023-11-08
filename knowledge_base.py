@@ -11,6 +11,7 @@ from langchain.schema.runnable import RunnablePassthrough
 from langchain.document_loaders import TextLoader
 from chat_utils import retrieve_chat_history
 import os 
+import openai
 from gcloud import storage
 import tempfile
 from io import StringIO
@@ -36,7 +37,7 @@ OPENAI_API_KEY = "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"
 os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 
 
-llm = ChatOpenAI(model_name="gpt-3.5-turbo", temperature=0)
+llm = openai.ChatCompletion.create(model_name="gpt-3.5-turbo", temperature=0)
 
 template = """Use the following pieces of context to answer the question at the end. 
 If you don't know the answer, just say that you don't know, don't try to make up an answer. 
