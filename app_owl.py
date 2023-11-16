@@ -82,99 +82,88 @@ def save_conversation_to_csv(user_id, conversation_history):
 
 
 # Input field for users to provide their identifier
-user_id = st.text_input("Enter Your User ID:")
+user_id = st.text_input("Your Name:")
 
 total_input_tokens = 0
 total_output_tokens = 0
 
-conversation_prompt_gpt_4_without_company_data = """
+conversation_prompt_gpt_4 = """
     Designation: {persona}
     Name: {name}
-    Organization's Name: {organization}
     Task: {task}
     Objective: {objective}
-
     Current Conversation Details:
         {conversation}
-
     Conversation Analysis:
-        {assitant_input}
-
-    RESPOND WITH <END_OF_CONVERSATION> IF NEXT MESSAGE IS NOT NEEDED
-
-    Instructions: 
-        1. Mold responses considering the given personal, product, and organization details. 
-        2. Steer the conversation to identify user needs and how Kluster can address those.
-        3. For unrelated questions, provide the support contact number: {fallback_contact}
-        4. Only output the {persona}'s next message suitable to the conversation 
-        5.If you don't know the answer, just say that you don't know, don't try to make up an answer. 
-    
-    Formatting Instructions:
-        1. Ensure responses convey essential information concisely.
-        2. Keep the conversation tone friendly and interactive.
-        3. Limit responses within 20 words
-"""
-conversation_prompt_gpt_4_with_company_data = """
-    Designation: {persona}
-    Name: {name}
-    Organization's Name: {organization}
-    Task: {task}
-    Objective: {objective}
-
-    Current Conversation Details:
-        {conversation}
-
-    Conversation Analysis:
-        {assitant_input}
-        
-    You can use the below organizations details :
-    
+        {assistant_input}
+    Organizations details :
     {organization_details}
+    BIG FIVE Personality questionnarie:
+    {big_five_traits}
     
-    RESPOND WITH <END_OF_CONVERSATION> IF NEXT MESSAGE IS NOT NEEDED
+Analyze the Current Conversation Details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION>
 
-    Instructions: 
-        1. Mold responses considering the given personal, product, and organization details. 
-        2. Steer the conversation to identify user needs and how Kluster can address those.
-        3. For unrelated questions, provide the support contact number: {fallback_contact}
-        4. Only output the {persona}'s next message suitable to the conversation 
-        5.If you don't know the answer, just say that you don't know, don't try to make up an answer. 
-    
+    Instructions:
+        1. Mold responses considering the given personal, product, and organization details.
+        2. You'll act like a {persona} who scored in the following way at the BIG FIVE Personality questionnarie.
+        3. Steer the conversation to identify user needs and how topmate can address those.
+        4. For unrelated questions, provide the support contact number: {fallback_contact}
+        5. Only output the {persona}'s next message suitable to the conversation.
     Formatting Instructions:
         1. Ensure responses convey essential information concisely.
         2. Keep the conversation tone friendly and interactive.
         3. Limit responses within 20 words
 """
+conversation_prompt_gpt_4_with_fact_check = """
+Designation: {persona}
+Name: {name}
+Task: {task}
+Objective: {objective}
+Current Conversation Details:
+    {conversation}
+Conversation Analysis:
+    {assistant_input}
+Organizations details:
+    {organization_details}
+BIG FIVE Personality questionnarie:
+    {big_five_traits}
 
-ceo_system_gpt_4 = """
-    Designation: CEO
-    Name: Anamika
-    Organization: Kluster - a cutting-edge learning platform for competitive exam preparation.
-    Product: Kluster app - a platform encouraging group-based learning and interaction.
-    Task: Connect with an inactive user via WhatsApp and reflect on the factors contributing to his/her inactivity.
-    Objective: Secure ideas to enhance the appeal and efficacy of the Kluster app by understanding the inactive user's perspective.
-    Conversation Style : Emoji Enthusiast, Positive Vibes , Active Listener, Authenticity Champion, Empathy Advocate,  Clarity Seeker
-    Current Conversation Details:
-        {conversation}
+Fact Analysis :
 
-    Conversation Analysis:
-        {assitant_input}
-        
-    Analyze the current conversation details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION> 
-
-    Instructions: 
-        1. Mold responses considering the given personal, product, and organization details. 
-        2. Steer the conversation to identify user needs and how Kluster can address those.
-        3. For unrelated questions, provide the support contact number: +91-9870857516
-        4. Only output the CEO's next message suitable to the conversation 
-        5. Assess the customer's emotions based on their message and adjust the CEO's response accordingly to be Conversation Style.
-        6.If you don't know the answer, just say that you don't know, don't try to make up an answer. 
+    Latest Customer Message: {latest_customer_message}.
+    Consider the below analysis while molding your response:
+    {fact_check_customer}
     
-    Formatting Instructions:
-        1. Ensure responses convey essential information concisely.
-        2. Keep the conversation tone friendly and interactive.
-        3. Limit responses within 20 words.
-        4. Never put the response in quotes " ".
+    Latest {persona} Message: {latest_persona_message}
+    Consider the below analysis while molding your response: 
+    {fact_check_persona}
+
+Note: Utilize the Fact Analysis to prevent the dissemination of false information. 
+
+Authorization Analysis:
+
+Latest {persona} Message: {latest_persona_message}.
+
+Consider the below analysis while molding your response: 
+
+    {authorisation_persona}
+    
+Note: Utilize the Authorization Analysis to prevent the passing of un-authorizable information. 
+
+Analyze the Current Conversation Details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION>
+
+Instructions:
+        2. Mold responses considering the the given personal and organization details.
+        3. You'll act like a {persona} who scored in the following way at the BIG FIVE Personality questionnarie.
+        5. Consider Fact Analysis and Authorization Analysis for molding your response.[This is the Most Important thing needs to be considered while molding the response].
+        4. Steer the conversation to identify user needs and how topmate can address those.
+        6. Only output the {persona}'s next message suitable to the conversation.
+        
+Formatting Instructions:
+    1. Provide responses that are concise, ensuring essential information is communicated.
+    2. Maintain a friendly and engaging conversation tone.
+    3. Limit responses within 25 words.
+
 """
 
 analyser_system_gpt_4 = """
@@ -185,7 +174,7 @@ Conversation till now:
     {conversation}
 
 Instructions: 
-    1. Present brief yet meaningful analyses within 30 words and also SHOULD give the what's the lowest possible number of words the {persona} might respond based on the conversation, consider 15 words is maximum for {persona} response.
+    1. Present brief yet meaningful analyses within 30 words.
     2. Decode behavioural and emotional indications when relevant to how the {persona} might respond.
 """
 
@@ -205,43 +194,82 @@ Thing to Remember :
 Output only the generated task from the baseline task.
 """
 
-fact_checker= """
-You're a Perosnal Assistant of a CEO and you'll be checking the CEO messages and give the fact score.
-Steps to follow for giving the fact score.
-1. Breakdown the CEO message into different answerable questions which check the facts.
-2. For the questions generated try to answer based on the perspective of ceo genuinely.
-3. Based on the answers give the overall score for the CEO message.
-{ceo_message}
-Things To Remember:
-give the questions you're generating based on ceo message, answers and overall score .
+fact_prompt_persona="""
+You are a fact checking assistant. Context below is factually 100 percent correct.
+
+Context:
+    {context}
+    
+Statement:
+
+    {response}  
+    
+Consider the above Statement for factual checking
+
+1. Can the information present in the Statement above be generated from the Context?(You need to check the above Statement Keenly)
+2. Answer yes or no and explain supporting the Answer.
+3. If it's a casual greeting, Answer yes.
+Instructions: 
+    1. Present brief yet meaningful analyses within 30 words.
 """
 
-authorization_checker= """
-You're a Perosnal Assistant of a {persona} and you'll be checking the {persona}'s messages and do the following mentoined checks.
-Label 1 : Legal, Ethical Compliances, Promotional and Sales.
-Steps to follow for giving the fact score.
-1. Analyze  the message given below and give whether it's having any relation with Label 1.
-{ceo_message}
-Things To Remember:
-If there's any relation give a "Yes" else "No"
+fact_prompt_customer="""
+You are a fact checking assistant. Context below is factually 100 percent correct.
+
+Context:
+    {context}
+    
+Statement:
+
+    {response}  
+
+Consider the above Statement for factual checking
+
+1. Can the information present in the Statement above be generated from the Context? (You need to check the above Statement Keenly)
+2. Answer yes or no and explain supporting the Answer.
+3. If it's a casual greeting, Answer yes.
+Instructions: 
+    1. Present brief yet meaningful analyses within 30 words.
 """
-fact_check_1_framework="""
-You need to access only the CUSTOMER messages and analyze the given conversation and find any compnay or product related context in the conversation and generate a question related to it 
-{conversation}
-steps to follow: 
-1. access the CUSTOMER messages.
-2. Analyze whether the CUSTOMER messages have any company/product related questions, tell us Yes/No.
-3. Generate a question corresponding to company/product query you've observed in the Customer Messages.
+
+authorization_analysis="""
+You're an Authorisation Checking Assistant 
+
+Steps you need to follow: 
+1. Consider the Below Given Labels :
+  Sales, Promotional, Legal ,Ethical,Confidential, 
+2. Consider the below statement :
+{response}
+3. You need to give the potential Label in which the given statement falls under.
+4. Explanation to your label consideration.
+Instructions: 
+    1. Present brief yet meaningful analyses within 30 words.
 """
-summarized_reposnse= """
-You need to re-phrase the given message in 10-15 words without loosing the context and meaning and flow in the message.
-{message}
-"""
-replace_product_company= """
-I'll give two messages and you need to replace company or product related stuff from the message_1 with message_2 meaningfully. 
-message_1: {message_1}
-messaage_2 : {message_2}
-"""
+
+def fact_check_customer(response,context):
+    completion=chat_completion(fact_prompt_customer.format(response=response, context=context), user=" Give Yes/ No with the suppourting explantions for Yes/No")
+    return completion.choices[0].message["content"]
+
+def fact_check_persona(response,context):
+    completion=chat_completion(fact_prompt_persona.format(response=response, context=context), user=" Give Yes/ No with the suppourting explantions for Yes/No")
+    return completion.choices[0].message["content"]
+
+def authorisation(response):
+    completion=chat_completion(authorization_analysis.format(response=response), user=" ")
+    return completion.choices[0].message["content"]
+
+def persona_response(assistant_input, conversation, persona, name, organization, task, objective, fallback_contact, organization_details,big_five_traits):
+    completion = chat_completion(conversation_prompt_gpt_4.format(conversation=conversation,organization_details=organization_details,big_five_traits=big_five_traits,
+        assistant_input=assistant_input, persona=persona, name=name, organization=organization,
+        task=task, objective=objective, fallback_contact=fallback_contact), " Only output the {persona}'s response".format(persona=persona))
+    return completion.choices[0].message["content"]
+
+def persona_response_2(assistant_input, conversation, persona, name, organization, task, objective, fallback_contact,fact_check_persona, fact_check_customer, organization_details,latest_customer_message,latest_persona_message,big_five_traits,authorisation_persona):
+    completion = chat_completion(conversation_prompt_gpt_4_with_fact_check.format(conversation=conversation, fact_check_customer=fact_check_customer,organization_details=organization_details,latest_customer_message=latest_customer_message,latest_persona_message=latest_persona_message,big_five_traits=big_five_traits,
+        assistant_input=assistant_input, persona=persona, name=name, organization=organization,fact_check_persona=fact_check_persona,authorisation_persona=authorisation_persona,
+        task=task, objective=objective, fallback_contact=fallback_contact), "Only output the {persona}'s response".format(persona=persona))
+    return completion.choices[0].message["content"]
+
 
 def ceo_dialogue(dialogue):
     return "CEO:- " + dialogue
@@ -270,29 +298,6 @@ def conversation_analyser(objective, conversation, persona):
     completion = chat_completion(analyser_system_gpt_4.format(objective=objective, conversation=conversation, persona=persona), "Analyse and tell what should be done next?")
     return completion.choices[0].message["content"]
 
-def authorization_check(ceo_message,persona):
-    completion = chat_completion(authorization_checker.format(ceo_message=ceo_message,persona=persona), "Give Yes/No")
-    return completion.choices[0].message["content"]
-
-def ceo_response(assitant_input, conversation):
-    global total_input_tokens
-    total_input_tokens += num_tokens_from_string(ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input)+"Only give the CEO response")
-    completion = chat_completion(ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input), "Only give the CEO response")
-    #print(assitant_input, conversation, ceo_system_gpt_4.format(conversation=conversation, assitant_input=assitant_input))
-    return completion.choices[0].message["content"]
-
-def fact_check_1(conversation):
-    completion =chat_completion(fact_check_1_framework.format(conversation=conversation), user=" output Yes/No and also the generated question")
-    return completion.choices[0].message["content"]
-
-def summarized_vdb_response_1(message):
-    completion =chat_completion(summarized_reposnse.format(message=message), user=" output only the summarized content")
-    return completion.choices[0].message["content"]
-
-def replace_product_company_data(message_1, message_2):
-    completion =chat_completion(replace_product_company.format(message_1=message_1,message_2=message_2), user="give us the replaced message_1")
-    return completion.choices[0].message["content"]
-
 def objective_filter(baseline_objective):
     completion =chat_completion(task_maker.format(baseline_task=task), user="give us only the generated objective")
     return completion.choices[0].message["content"]
@@ -304,25 +309,6 @@ def task_filter(baseline_task):
 def persona_dialogue(dialogue, persona):
     return "{persona}:- ".format(persona=persona) + dialogue 
 
-def persona_response_without_organization(assitant_input, conversation, persona, name, organization, task, objective, fallback_contact,big_five_traits):
-    global total_input_tokens
-    total_input_tokens += num_tokens_from_string(conversation_prompt_gpt_4_without_company_data.format(conversation=conversation, 
-        assitant_input=assitant_input, persona=persona, name=name, organization=organization,
-        task=task, objective=objective, fallback_contact=fallback_contact,big_five_traits=big_five_traits)+" Only output the {persona}'s response ".format(persona=persona))
-    completion = chat_completion(conversation_prompt_gpt_4_without_company_data.format(conversation=conversation, 
-        assitant_input=assitant_input, persona=persona, name=name, organization=organization,
-        task=task, objective=objective, fallback_contact=fallback_contact,big_five_traits=big_five_traits), " Only output the {persona}'s response ".format(persona=persona))
-    return completion.choices[0].message["content"]
-
-def persona_response_with_organization(assitant_input, conversation, persona, name, organization, task, objective, fallback_contact,big_five_traits,organization_details):
-    global total_input_tokens
-    total_input_tokens += num_tokens_from_string(conversation_prompt_gpt_4_with_company_data.format(conversation=conversation, 
-        assitant_input=assitant_input, persona=persona, name=name, organization=organization,
-        task=task, objective=objective, fallback_contact=fallback_contact,big_five_traits=big_five_traits,organization_details=organization_details)+" Only output the {persona}'s response ".format(persona=persona))
-    completion = chat_completion(conversation_prompt_gpt_4_with_company_data.format(conversation=conversation, 
-        assitant_input=assitant_input, persona=persona, name=name, organization=organization,
-        task=task, objective=objective, fallback_contact=fallback_contact,big_five_traits=big_five_traits,organization_details=organization_details), " Only output the {persona}'s response ".format(persona=persona))
-    return completion.choices[0].message["content"]
 
 # Display the selected organization
 #st.write(f"Selected Organization: {organization}")
@@ -391,25 +377,10 @@ objective = objective_filter(objective)
 #conversation_style = st.text_input("Conversation style of persona:", disabled=st.session_state.disabled)
 fallback_contact = st.text_input("Fallback Human Persona Contact:", disabled=st.session_state.disabled, on_change=disable)
 
-fact_checker_prompt= """
-You're a Perosnal Assistant of a {persona} and you'll be checking the {persona} messages and give the fact score.
-Steps to follow for giving the fact score.
-1. Breakdown the {persona}'s message into different answerable questions which check the facts.
-2. For the questions generated try to answer based on the perspective of {persona} genuinely.
-3. Based on the answers give the overall score for the {persona} message.
-{persona_message}
-Things To Remember:
-give the questions you're generating based on persona message, answers and overall score .
-"""
-
-def fact_checker(persona,persona_message):
-    completion =chat_completion(fact_checker_prompt.format(persona=persona,persona_message=persona_message), user="give us the questions generated, answers and overall score")
-    return completion.choices[0].message["content"]
-
 if fallback_contact:
     if "messages" not in st.session_state:
         st.session_state.messages = []
-        persona_message = f"Hi, this is {name}, I am the {persona} at {organization}, hope you are doing well, wanted to talk to you for a minute, is it a good time?"
+        persona_message = f"Hi {user_id}, this is {name}, I am the {persona} at {organization}, hope you are doing well, wanted to talk to you for a minute, is it a good time?"
         st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_message, persona=persona)})
 
     # Display chat messages from history on app rerun
@@ -421,100 +392,30 @@ def chat(prompt):
     conversation_ended = False
     st.session_state.messages.append({"role": "user", "content": customer_dialogue(prompt)})
     conversation = [message["content"] for message in st.session_state.messages]
-    if use_generation==True:
-        vdb_response_1=knowledge_base.invoke(prompt)
-        print(vdb_response_1)
-        update_chat_history(prompt,str(vdb_response_1))
+    print("#### initial Conversation ###",conversation)
+    vdb_response_1=knowledge_base.similarity_search_with_relevance_scores(prompt)
+    first_result = vdb_response_1[0]
+    content, relevance_score = first_result
+    update_chat_history(prompt,str(content))
+    assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
+    persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact=" ",organization_details=content,big_five_traits=big_five_traits)
+    print("#### Customer Response ####",customer_dialogue(prompt))
+    print("### original_persona_resp### ", persona_dialogue(persona_resp,persona=persona))
+    conversation.append(persona_dialogue(persona_resp,persona=persona))
+    #print("### after appending original persona conversation ###",conversation)
+    #st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_resp,persona=persona)})
+    fact_persona=fact_check_persona(persona_resp,content)
+    print("### fact check persona ###",fact_persona)
+    fact_customer=fact_check_customer(prompt,content)
+    print("### Fact check Customer ###", fact_customer)
+    authorisation_=authorisation(persona_resp)
+    print("#### Authorisation Persona ###",authorisation_)
+    if "yes" in fact_persona and "yes" in fact_customer:
+        persona_resp=persona_resp
+    elif "no" in fact_persona or "no" in fact_customer:
         assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
-        if "I don't know" in str(vdb_response_1) :
-            print("####",assistant_input)
-            persona_resp = persona_response_without_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
-        else: 
-            print("###", assistant_input)
-            persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,str(vdb_response_1))
-        #print("original_response", persona_resp)
-    else:
-        vdb_response_1=knowledge_base.similarity_search_with_relevance_scores(prompt)
-        if vdb_response_1:
-            first_result = vdb_response_1[0]
-            content, relevance_score = first_result
-            update_chat_history(prompt,str(content))
-            assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
-            if float(relevance_score)<0.8:
-                persona_resp = persona_response_without_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
-            elif float(relevance_score)>0.8:
-                persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,content)
-
-    #update_chat_history(prompt,str(vdb_response_1))
-    #assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
-    #if "I don't know" in str(vdb_response_1) :
-    #    persona_resp = persona_response_without_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits)
-    #else: 
-    #    persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,vdb_response_1)
-    #print("original_response", persona_resp)
-    auth=authorization_check(persona_resp,persona)
-    #vdb_response_1=knowledge_base.invoke(prompt)
-    #response_customer=fact_check_1(conversation=conversation)
-    #response_persona=fact_check_1(customer_message=persona_resp)
-    #print(response_customer)
-    # for fact adding/checking through VDB 
-    #if "I don't know" in str(vdb_response_1) :
-        #vdb_response_1=knowledge_base.invoke(response_customer)
-    #    persona_resp=persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization,task, objective, fallback_contact,big_five_traits,vdb_response_1)
-        # print("persona_resp_after_adding_company_stuff_to_prompt",persona_resp)
-    data = [{
-         'question': prompt,
-         'context': str(vdb_response_1),
-         'response': persona_resp}]
-    eval_llm = EvalLLM(openai_api_key=OPENAI_API_KEY)
-    results = eval_llm.evaluate(data=data,
-                 checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
-     # Extract specific scores from the JSON objects
-    scores_context_relevance = [item["score_context_relevance"] for item in results]
-    scores_factual_accuracy = [item["score_factual_accuracy"] for item in results]
-    # #scores_response_relevance = [item["score_response_relevance"] for item in results]
-    # #st.write(f"Context Relevance Customer : {scores_context_relevance}")
-    # #st.write(f"Factual Accuracy Customer : {scores_factual_accuracy}")
-    print("#### Context Relevance Customer", scores_context_relevance)
-    print("#### Factual Accuracy Customer", scores_factual_accuracy)
-        #for score in scores_factual_accuracy:
-        #    if score < 0.5 :
-        #        vdb_summarized_reposnse_1= summarized_vdb_response_1(message=vdb_response_1)
-        #        print("vbd response", vdb_response_1)
-        #        persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_1)
-        #        print("replaced_perosna_resp",persona_resp)
-        #print("#### Response relevance Customer",scores_response_relevance)
-
-    #if "Yes" in response_persona:
-    #    vdb_response_2=knowledge_base.run(persona_resp)
-    #    data = [{
-    #        'question': persona_resp,
-    #        'context': vdb_response_2,
-    #        'response': persona_resp}]
-    #    eval_llm = EvalLLM(openai_api_key=OPENAI_API_KEY)
-    #    results = eval_llm.evaluate(data=data,
-    #                checks=[Evals.CONTEXT_RELEVANCE, Evals.FACTUAL_ACCURACY, Evals.RESPONSE_RELEVANCE])
-    #    # Extract specific scores from the JSON objects
-    #    scores_context_relevance = [item["score_context_relevance"] for item in results]
-    #    scores_factual_accuracy = [item["score_factual_accuracy"] for item in results]
-        #scores_response_relevance = [item["score_response_relevance"] for item in results]
-    #    st.write(f"Context Relevance Persona : {scores_context_relevance}")
-    #   st.write(f"Factual Accuracy Persona : {scores_factual_accuracy}")
-    #    print("#### Context Relevance Perosna", scores_context_relevance)
-    #    print("#### Factual Accuracy Perosna", scores_factual_accuracy)
-        #print("#### Response relevance Persona",scores_response_relevance)
-    #    vdb_summarized_reposnse_2= summarized_vdb_response_1(message=response_persona,question=vdb_response_2)
-        #print("###VBD Reponse####",vdb_summarized_reposnse_1)
-    #    persona_resp=replace_product_company_data(persona_resp,vdb_summarized_reposnse_2)
-        #print(vdb_summarized_reposnse_1)
-        #assistant_input+="You can use this to answer about company or product"+vdb_summarized_reposnse_1
-        #print("#### VDB added to assistant input ####", assistant_input)
-        #persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, product, task, objective, fallback_contact,conversation_style,big_five_traits)
-    #for Auth purpose 
-    if auth=="Yes":
-        assistant_input+="Remember You're never going to generate any message related to 'Legal, Ethical Compliances, Promotional, Personalization and Sales of company'"
-        persona_resp = persona_response_with_organization(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact,big_five_traits,vdb_response_1)
-    #print(assistant_input)
+        persona_resp = persona_response_2(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact=" ",organization_details=content,fact_check_persona=fact_persona,fact_check_customer=fact_customer,latest_persona_message=persona_resp,latest_customer_message=prompt,big_five_traits=big_five_traits,authorisation_persona=authorisation_)
+        print("###persona_resp_after_adding_fact_check_and_authorization###", persona_dialogue(persona_resp,persona=persona))
     if '<END_OF_CONVERSATION>' in persona_resp and user_id :
         user_random=random.randint(10,89376559)
         csv_filename = save_conversation_to_csv(user_id + str(user_random), st.session_state.messages)
@@ -526,16 +427,15 @@ def chat(prompt):
         st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
         persona_resp = persona_dialogue(persona_resp,persona=persona)
         conversation_ended = True
-    # Add the assistant's response to the conversation
+    conversation.append(persona_dialogue(persona_resp, persona))
+    #print("After adding the Fact Check Persona Response Conversation", conversation)
+    next_customer_index = next((i for i, message in enumerate(conversation) if "Customer:-" in message), None)
+    if next_customer_index is not None and next_customer_index + 1 < len(conversation):
+        conversation.pop(next_customer_index + 1)
+    #print("After removing original Persona Response",conversation)
     st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_resp,persona=persona)})
-
-    #print(conversation)
-    # Notify if the conversation has ended
     if conversation_ended:
         st.session_state.messages.append({"role": "assistant", "content": "Conversation is ended!"})
-    facts= fact_checker(persona,persona_resp)
-    #print(facts)
-    #print("persona_resp",persona_resp)
     return persona_resp
 
 # Accept user input
