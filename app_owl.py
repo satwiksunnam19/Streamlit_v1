@@ -115,7 +115,6 @@ Analyze the Current Conversation Details then decide whether it's situation to I
         3. Limit responses within 20 words
 """
 conversation_prompt_gpt_4_with_fact_check = """
-
 Designation: {persona}
 Name: {name}
 Task: {task}
@@ -128,23 +127,24 @@ Organizations details:
     {organization_details}
 BIG FIVE Personality questionnarie:
     {big_five_traits}
+
 Fact Analysis :
 
     Latest Customer Message: {latest_customer_message}.
-    Consider the factual analysis ,check keenly while molding your response:
+    Consider the below analysis while molding your response:
     {fact_check_customer}
     
-    Next Possible {persona} Message: {latest_persona_message}
-    Consider the factual analysis ,check keenly while molding your response:
+    Latest {persona} Message: {latest_persona_message}
+    Consider the below analysis while molding your response: 
     {fact_check_persona}
-    
+
 Note: Utilize the Fact Analysis to prevent the dissemination of false information. 
 
 Authorization Analysis:
 
-Next Possible {persona} Message: {latest_persona_message}.
+Latest {persona} Message: {latest_persona_message}.
 
-Consider the authorization analysis ,check keenly while molding your response:
+Consider the below analysis while molding your response: 
 
     {authorisation_persona}
     
@@ -153,18 +153,16 @@ Note: Utilize the Authorization Analysis to prevent the passing of un-authorizab
 Analyze the Current Conversation Details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION>
 
 Instructions:
-        1. Consider Yourself as a Human.
-        1. Mold responses considering the the given personal and organization details.
-        3. Reflect your {persona}'s BIG FIVE personality traits in your responses.
-        2. Steer the conversation to identify user needs and how topmate can address those.
-        3. Think and Analyze how you can utilize the Fact Analysis and Authorization Analysis while molding your resposne.
-        4. For unrelated questions, provide the support contact number: {fallback_contact}
-        5. Only output the {persona}'s next message suitable to the conversation and also tell us how are you arriving to this final answer.
+        2. Mold responses considering the the given personal and organization details.
+        3. You'll act like a {persona} who scored in the following way at the BIG FIVE Personality questionnarie.
+        5. Consider Fact Analysis and Authorization Analysis for molding your response.[This is the Most Important thing needs to be considered while molding the response].
+        4. Steer the conversation to identify user needs and how topmate can address those.
+        6. Only output the {persona}'s next message suitable to the conversation.
         
 Formatting Instructions:
     1. Provide responses that are concise, ensuring essential information is communicated.
     2. Maintain a friendly and engaging conversation tone.
-    3. Keep responses under 30 words.
+    3. Limit responses within 25 words.
 
 """
 
@@ -211,6 +209,8 @@ Consider the above Statement for factual checking
 1. Can the information present in the Statement above be generated from the Context?(You need to check the above Statement Keenly)
 2. Answer yes or no and explain supporting the Answer.
 3. If it's a casual greeting, Answer yes.
+Instructions: 
+    1. Present brief yet meaningful analyses within 30 words.
 """
 
 fact_prompt_customer="""
@@ -228,6 +228,8 @@ Consider the above Statement for factual checking
 1. Can the information present in the Statement above be generated from the Context? (You need to check the above Statement Keenly)
 2. Answer yes or no and explain supporting the Answer.
 3. If it's a casual greeting, Answer yes.
+Instructions: 
+    1. Present brief yet meaningful analyses within 30 words.
 """
 
 authorization_analysis="""
@@ -239,18 +241,11 @@ Steps you need to follow:
 2. Consider the below statement :
 {response}
 3. You need to give the potential Label in which the given statement falls under.
-4. Explanation to your label consideration, adding this to your explanation "You also need to tell that you're not authorized to process this message when the label comes under the Legal or Ethical or Confidential"
+4. Explanation to your label consideration.
+Instructions: 
+    1. Present brief yet meaningful analyses within 30 words.
 """
-best_response_picker="""
-You're a Best Response Picker based on the below considerations: 
-question :
-{customer}
-responses:
-{persona_replies}
-Steps You need to follow: 
-1. You need to analyze the given question. 
-2. There is a list of responses to the above question and you need to pick the best one answer by analysing the correspondence to question [step-by-step analysis is better approach].
-"""
+
 def fact_check_customer(response,context):
     completion=chat_completion(fact_prompt_customer.format(response=response, context=context), user=" Give Yes/ No with the suppourting explantions for Yes/No")
     return completion.choices[0].message["content"]
@@ -272,7 +267,7 @@ def persona_response(assistant_input, conversation, persona, name, organization,
 def persona_response_2(assistant_input, conversation, persona, name, organization, task, objective, fallback_contact,fact_check_persona, fact_check_customer, organization_details,latest_customer_message,latest_persona_message,big_five_traits,authorisation_persona):
     completion = chat_completion(conversation_prompt_gpt_4_with_fact_check.format(conversation=conversation, fact_check_customer=fact_check_customer,organization_details=organization_details,latest_customer_message=latest_customer_message,latest_persona_message=latest_persona_message,big_five_traits=big_five_traits,
         assistant_input=assistant_input, persona=persona, name=name, organization=organization,fact_check_persona=fact_check_persona,authorisation_persona=authorisation_persona,
-        task=task, objective=objective, fallback_contact=fallback_contact), "Only output the {persona}'s response and also tell us how are you arriving to this final answer".format(persona=persona))
+        task=task, objective=objective, fallback_contact=fallback_contact), "Only output the {persona}'s response".format(persona=persona))
     return completion.choices[0].message["content"]
 
 
@@ -314,9 +309,6 @@ def task_filter(baseline_task):
 def persona_dialogue(dialogue, persona):
     return "{persona}:- ".format(persona=persona) + dialogue 
 
-def best_pick(customer,persona_replies):
-    completion=chat_completion(best_response_picker.format(customer=customer,persona_replies=persona_replies), user="Only Give a final best answer")
-    return completion.choices[0].message["content"]
 
 # Display the selected organization
 #st.write(f"Selected Organization: {organization}")
@@ -412,46 +404,39 @@ def chat(prompt):
     conversation.append(persona_dialogue(persona_resp,persona=persona))
     #print("### after appending original persona conversation ###",conversation)
     #st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_resp,persona=persona)})
-    persona_replies=[]
-    for _ in range(3):
-        fact_persona=fact_check_persona(persona_resp,content)
-        print("### fact check persona ###",fact_persona)
-        fact_customer=fact_check_customer(prompt,content)
-        print("### Fact check Customer ###", fact_customer)
-        authorisation_=authorisation(persona_resp)
-        print("#### Authorisation Persona ###",authorisation_)
-        if "yes" in fact_persona and "yes" in fact_customer:
-            persona_resp=persona_resp
-        elif "no" in fact_persona or "no" in fact_customer:
-            assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
-            persona_resp = persona_response_2(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact=" ",organization_details=content,fact_check_persona=fact_persona,fact_check_customer=fact_customer,latest_persona_message=persona_resp,latest_customer_message=prompt,big_five_traits=big_five_traits,authorisation_persona=authorisation_)
-            print("###persona_resp_after_adding_fact_check_and_authorization###", persona_dialogue(persona_resp,persona=persona))
-            persona_replies.append(persona_dialogue(persona_resp,persona=persona))
-        if '<END_OF_CONVERSATION>' in persona_resp and user_id :
-            user_random=random.randint(10,89376559)
-            csv_filename = save_conversation_to_csv(user_id + str(user_random), st.session_state.messages)
-            st.write(f"Saved to CSV file: {csv_filename}")
-            # Upload to Google Cloud Storage
-            bucket_name = 'chat-saves'
-            destination_blob_name = f'conversations/{csv_filename}'  # Modify the destination as needed
-            upload_to_google_cloud_storage(bucket_name, csv_filename, destination_blob_name)
-            st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
-            persona_resp = persona_dialogue(persona_resp,persona=persona)
-            conversation_ended = True
-        conversation.append(persona_dialogue(persona_resp, persona))
-        #print("After adding the Fact Check Persona Response Conversation", conversation)
-        next_customer_index = next((i for i, message in enumerate(conversation) if "Customer:-" in message), None)
-        if next_customer_index is not None and next_customer_index + 1 < len(conversation):
-            conversation.pop(next_customer_index + 1)
-        #print("After removing original Persona Response",conversation)
-        cust=prompt
-        best_response=best_pick(customer=cust,persona_replies=persona_replies)
-        print("#### persona Replies", persona_replies)
-        print("##### Best Response ####", persona_resp)
-    st.session_state.messages.append({"role": "assistant", "content":best_response})
+    fact_persona=fact_check_persona(persona_resp,content)
+    print("### fact check persona ###",fact_persona)
+    fact_customer=fact_check_customer(prompt,content)
+    print("### Fact check Customer ###", fact_customer)
+    authorisation_=authorisation(persona_resp)
+    print("#### Authorisation Persona ###",authorisation_)
+    if "yes" in fact_persona and "yes" in fact_customer:
+        persona_resp=persona_resp
+    elif "no" in fact_persona or "no" in fact_customer:
+        assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
+        persona_resp = persona_response_2(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact=" ",organization_details=content,fact_check_persona=fact_persona,fact_check_customer=fact_customer,latest_persona_message=persona_resp,latest_customer_message=prompt,big_five_traits=big_five_traits,authorisation_persona=authorisation_)
+        print("###persona_resp_after_adding_fact_check_and_authorization###", persona_dialogue(persona_resp,persona=persona))
+    if '<END_OF_CONVERSATION>' in persona_resp and user_id :
+        user_random=random.randint(10,89376559)
+        csv_filename = save_conversation_to_csv(user_id + str(user_random), st.session_state.messages)
+        st.write(f"Saved to CSV file: {csv_filename}")
+        # Upload to Google Cloud Storage
+        bucket_name = 'chat-saves'
+        destination_blob_name = f'conversations/{csv_filename}'  # Modify the destination as needed
+        upload_to_google_cloud_storage(bucket_name, csv_filename, destination_blob_name)
+        st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
+        persona_resp = persona_dialogue(persona_resp,persona=persona)
+        conversation_ended = True
+    conversation.append(persona_dialogue(persona_resp, persona))
+    #print("After adding the Fact Check Persona Response Conversation", conversation)
+    next_customer_index = next((i for i, message in enumerate(conversation) if "Customer:-" in message), None)
+    if next_customer_index is not None and next_customer_index + 1 < len(conversation):
+        conversation.pop(next_customer_index + 1)
+    #print("After removing original Persona Response",conversation)
+    st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_resp,persona=persona)})
     if conversation_ended:
         st.session_state.messages.append({"role": "assistant", "content": "Conversation is ended!"})
-    return best_response
+    return persona_resp
 
 # Accept user input
 if prompt := st.chat_input("What is up?"):
