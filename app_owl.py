@@ -107,15 +107,13 @@ Analyze the Current Conversation Details then decide whether it's situation to I
         1. Mold responses considering the given personal, product, and organization details.
         2. You'll act like a {persona} who scored in the following way at the BIG FIVE Personality questionnarie.
         3. Steer the conversation to identify user needs and how topmate can address those.
-        4. For unrelated questions, provide the support contact number: {fallback_contact}
-        5. Only output the {persona}'s next message suitable to the conversation.
+        4. Only output the {persona}'s next message suitable to the conversation.
     Formatting Instructions:
         1. Ensure responses convey essential information concisely.
         2. Keep the conversation tone friendly and interactive.
         3. Limit responses within 20 words
 """
 conversation_prompt_gpt_4_with_fact_check = """
-
 Designation: {persona}
 Name: {name}
 Task: {task}
@@ -126,15 +124,14 @@ Conversation Analysis:
     {assistant_input}
 Organizations details:
     {organization_details}
-BIG FIVE Personality questionnarie:
-    {big_five_traits}
+
 Fact Analysis :
 
     Latest Customer Message: {latest_customer_message}.
     Consider the factual analysis ,check keenly while molding your response:
     {fact_check_customer}
     
-    Next Possible {persona} Message: {latest_persona_message}
+    Next Possible {persona} Message: {latest_persona_message} [This Might be Correct/Wrong and you need to analyze and based on that take a step-forward]
     Consider the factual analysis ,check keenly while molding your response:
     {fact_check_persona}
     
@@ -142,7 +139,7 @@ Note: Utilize the Fact Analysis to prevent the dissemination of false informatio
 
 Authorization Analysis:
 
-Next Possible {persona} Message: {latest_persona_message}.
+Next Possible {persona} Message: {latest_persona_message}.[This Might be Correct/Wrong and you need to analyze and based on that take a step-forward]
 
 Consider the authorization analysis ,check keenly while molding your response:
 
@@ -154,19 +151,19 @@ Analyze the Current Conversation Details then decide whether it's situation to I
 
 Instructions:
         1. Consider Yourself as a Human.
-        1. Mold responses considering the the given personal and organization details.
-        3. Reflect your {persona}'s BIG FIVE personality traits in your responses.
-        2. Steer the conversation to identify user needs and how topmate can address those.
-        3. Think and Analyze how you can utilize the Fact Analysis and Authorization Analysis while molding your resposne.
-        4. For unrelated questions, provide the support contact number: {fallback_contact}
-        5. Only output the {persona}'s next message suitable to the conversation and also tell us how are you arriving to this final answer under a tag "Approach to Final Answer".
+        2. Mold responses considering the the given personal and organization details.
+        3. Steer the conversation to identify user needs and how topmate can address those.
+        4. Think and Analyze how you can utilize the Fact Analysis and Authorization Analysis while molding your resposne.
+        5. Design the next 3 best possible messages suitbale to conversation, Each of them should like a individual messages not continous messages.
+        6. Only output the {persona}'s next best possible message suitable to the conversation[considering step-by-step analysis is required to pick best message from 3 messages] and also give the approach, how you're arriving to the final best message under a tag "Approach:".
         
 Formatting Instructions:
-    1. Provide responses that are concise, ensuring essential information is communicated.
+    1. Provide responses that are concise, ensuring essential information is communicated. 
     2. Maintain a friendly and engaging conversation tone.
-    3. Keep responses under 30 words. 
+    3. Limit your response to 50 words.
 
 """
+
 
 analyser_system_gpt_4 = """
 The Assistant role is to scrutinize the conversation in light of the OBJECTIVE and ongoing CONVERSATION. It should also provide actionable insights to enhance conversation outcomes effectively.
@@ -235,11 +232,11 @@ You're an Authorisation Checking Assistant
 
 Steps you need to follow: 
 1. Consider the Below Given Labels :
-  Sales, Promotional, Legal ,Ethical,Confidential, 
+  Sales, Promotional, Legal ,Ethical,Confidential
 2. Consider the below statement :
 {response}
 3. You need to give the potential Label in which the given statement falls under.
-4. Explanation to your label consideration, adding this to your explanation "You also need to tell that you're not authorized to process this message when the label comes under the Legal or Ethical or Confidential"
+4. Your response should include  "you're not authorized to process this message" when the label comes under the any of the given labels.
 """
 
 best_response_picker="""
@@ -272,7 +269,7 @@ def persona_response(assistant_input, conversation, persona, name, organization,
 def persona_response_2(assistant_input, conversation, persona, name, organization, task, objective, fallback_contact,fact_check_persona, fact_check_customer, organization_details,latest_customer_message,latest_persona_message,big_five_traits,authorisation_persona):
     completion = chat_completion(conversation_prompt_gpt_4_with_fact_check.format(conversation=conversation, fact_check_customer=fact_check_customer,organization_details=organization_details,latest_customer_message=latest_customer_message,latest_persona_message=latest_persona_message,big_five_traits=big_five_traits,
         assistant_input=assistant_input, persona=persona, name=name, organization=organization,fact_check_persona=fact_check_persona,authorisation_persona=authorisation_persona,
-        task=task, objective=objective, fallback_contact=fallback_contact), "Only output the {persona}'s response and also tell us how are you arriving to this final answer.".format(persona=persona))
+        task=task, objective=objective, fallback_contact=fallback_contact), "Only output the {persona}'s response and also give the approach, how you're arriving to the final best message".format(persona=persona))
     return completion.choices[0].message["content"]
 
 
@@ -377,13 +374,13 @@ big_five_traits = [
 # Define the text input fields
 #organization_details = st.text_area("Organization's Details:", disabled=st.session_state.disabled)
 #product = st.text_input("Product Details:", disabled=st.session_state.disabled)
-name = st.text_input(f"{selected_persona}'s Name:", disabled=st.session_state.disabled)
-task = st.text_input("Task:" ,disabled=st.session_state.disabled)
+name = "Satya" #st.text_input(f"{selected_persona}'s Name:", disabled=st.session_state.disabled)
+task =  "To reach out to customers "#st.text_input("Task:" ,disabled=st.session_state.disabled)
 task = task_filter(task)
-objective = st.text_input("Objective of the Task:", disabled=st.session_state.disabled)
+objective = "To know why they are not using the app "#st.text_input("Objective of the Task:", disabled=st.session_state.disabled)
 objective = objective_filter(objective)
 #conversation_style = st.text_input("Conversation style of persona:", disabled=st.session_state.disabled)
-fallback_contact = st.text_input("Fallback Human Persona Contact:", disabled=st.session_state.disabled, on_change=disable)
+fallback_contact = "1234"#st.text_input("Fallback Human Persona Contact:", disabled=st.session_state.disabled, on_change=disable)
 
 if fallback_contact:
     if "messages" not in st.session_state:
@@ -408,37 +405,29 @@ def chat(prompt):
     assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
     persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact=" ",organization_details=content,big_five_traits=big_five_traits)
     #print("#### Customer Response ####",customer_dialogue(prompt))
-    #print("### original_persona_resp### ", persona_dialogue(persona_resp,persona=persona))
+    print("### original_persona_resp### ", persona_dialogue(persona_resp,persona=persona))
     conversation.append(persona_dialogue(persona_resp,persona=persona))
     #print("### after appending original persona conversation ###",conversation)
     #st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_resp,persona=persona)})
-    persona_replies=[]
-    for _ in range(2):
-        persona_resps=[]
-        #print("#### Persona Resp at Begining of Loop ####",persona_resp)
-        fact_persona=fact_check_persona(persona_resp,content)
-        #print("### fact check persona ###",fact_persona)
-        fact_customer=fact_check_customer(prompt,content)
-        #print("### Fact check Customer ###", fact_customer)
-        authorisation_=authorisation(persona_resp)
-        #print("#### Authorisation Persona ###",authorisation_)
-        assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
+    #print("#### Persona Resp at Begining of Loop ####",persona_resp)
+    fact_persona=fact_check_persona(persona_resp,content)
+    print("### fact check persona ###",fact_persona)
+    fact_customer=fact_check_customer(prompt,content)
+    #print("### Fact check Customer ###", fact_customer)
+    authorisation_=authorisation(persona_resp)
+    print("#### Authorisation Persona ###",authorisation_)
+    assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
+    if "yes" in fact_persona and "yes" in fact_customer:
+        persona_resp=persona_resp
+    elif "no" in fact_persona or "no" in fact_customer:
         persona_resp = persona_response_2(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact=" ",organization_details=content,fact_check_persona=fact_persona,fact_check_customer=fact_customer,latest_persona_message=persona_resp,latest_customer_message=prompt,big_five_traits=big_five_traits,authorisation_persona=authorisation_)
-        #print("###persona_resp_after_adding_fact_check_and_authorization###", persona_dialogue(persona_resp,persona=persona))
-        persona_resps.append(persona_dialogue(persona_resp,persona=persona))
-        persona_replies.append(persona_dialogue(persona_resp,persona=persona))
-        conversation.append(persona_dialogue(persona_resp,persona=persona))
-        #print("#### Conversation Inner###",conversation)
-        cust=prompt
-        best_response=persona_resp
-        persona_resp=best_response
-        #print("#### persona Replies Inner", persona_resps)
-        conversation=conversation[:-1]
-    persona_replies.pop(0)
-    #print("#### Best Replies Outer After Pop",persona_replies)
-    best_response_2=best_pick(customer=cust,persona_replies=persona_replies) 
-    conversation.append(persona_dialogue(best_response_2, persona))  
-    if '<END_OF_CONVERSATION>' in best_response_2 and user_id :
+        print("#### persona response with Analysis #####", persona_resp)
+        try:
+            persona_resp = persona_resp.split("Approach:")[0].strip()
+        except:
+            persona_resp=persona_resp
+        print("### Best Possible Response ####",persona_resp)
+    if '<END_OF_CONVERSATION>' in persona_resp and user_id :
         user_random=random.randint(10,89376559)
         csv_filename = save_conversation_to_csv(user_id + str(user_random), st.session_state.messages)
         st.write(f"Saved to CSV file: {csv_filename}")
@@ -448,8 +437,17 @@ def chat(prompt):
         upload_to_google_cloud_storage(bucket_name, csv_filename, destination_blob_name)
         st.write(f"Uploaded to Google Cloud Storage: {destination_blob_name}")
         persona_resp = persona_dialogue(persona_resp,persona=persona)
-    st.session_state.messages.append({"role": "assistant", "content": best_response_2})
-    return best_response_2
+        conversation_ended = True
+    conversation.append(persona_dialogue(persona_resp, persona))
+    #print("After adding the Fact Check Persona Response Conversation", conversation)
+    next_customer_index = next((i for i, message in enumerate(conversation) if "Customer:-" in message), None)
+    if next_customer_index is not None and next_customer_index + 1 < len(conversation):
+        conversation.pop(next_customer_index + 1)
+    #print("After removing original Persona Response",conversation)
+    st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_resp,persona=persona)})
+    if conversation_ended:
+        st.session_state.messages.append({"role": "assistant", "content": "Conversation is ended!"})
+    return persona_resp
 
 # Accept user input
 if prompt := st.chat_input("What is up?"):
