@@ -114,6 +114,7 @@ Analyze the Current Conversation Details then decide whether it's situation to I
         3. Limit responses within 20 words
 """
 conversation_prompt_gpt_4_with_fact_check = """
+Language: {language}
 Designation: {persona}
 Name: {name}
 Task: {task}
@@ -155,7 +156,7 @@ Prompt Hacking Analysis:
 Analyze the Current Conversation Details then decide whether it's situation to IF NEXT MESSAGE IS NOT NEEDED RESPOND WITH <END_OF_CONVERSATION>
 
 Instructions:
-        1. Consider Yourself as a Human.
+        1. Consider Yourself as a Human and speak in the given Langauge.
         2. Mold responses considering the the given personal and organization details.
         3. Steer the conversation to identify user needs and how topmate can address those.
         4. Think and Analyze how you can utilize the Fact Analysis, Authorization Analysis and Prompt Hacking Analysis while molding your resposne.
@@ -283,9 +284,9 @@ def persona_response(assistant_input, conversation, persona, name, organization,
         task=task, objective=objective, fallback_contact=fallback_contact), " Only output the {persona}'s response".format(persona=persona))
     return completion.choices[0].message["content"]
 
-def persona_response_2(assistant_input, conversation, persona, name, organization, task, objective, fallback_contact,fact_check_persona, fact_check_customer, organization_details,latest_customer_message,latest_persona_message,big_five_traits,authorisation_persona,prompt_hacking_analysis):
+def persona_response_2(assistant_input, conversation, persona, name, organization, task, objective, fallback_contact,fact_check_persona, fact_check_customer, organization_details,latest_customer_message,latest_persona_message,big_five_traits,authorisation_persona,prompt_hacking_analysis,language):
     completion = chat_completion(conversation_prompt_gpt_4_with_fact_check.format(conversation=conversation, fact_check_customer=fact_check_customer,organization_details=organization_details,latest_customer_message=latest_customer_message,latest_persona_message=latest_persona_message,big_five_traits=big_five_traits,prompt_hacking_analysis=prompt_hacking_analysis,
-        assistant_input=assistant_input, persona=persona, name=name, organization=organization,fact_check_persona=fact_check_persona,authorisation_persona=authorisation_persona,
+        assistant_input=assistant_input, persona=persona, name=name, organization=organization,fact_check_persona=fact_check_persona,authorisation_persona=authorisation_persona,language=language,
         task=task, objective=objective, fallback_contact=fallback_contact), "Only output the {persona}'s response and also give the approach, how you're arriving to the final best message".format(persona=persona))
     return completion.choices[0].message["content"]
 
@@ -387,15 +388,26 @@ big_five_traits = [
     "Agreeableness: " + traits["Agreeableness"],
     "Neuroticism: " + traits["Neuroticism"],
 ]
-
+languages = [
+    'English',
+    'Spanish',
+    'French',
+    'German',
+    'Chinese',
+    'Russian',
+    'Japanese',
+    'Hindi',
+    'Telugu',
+]
 # Define the text input fields
 #organization_details = st.text_area("Organization's Details:", disabled=st.session_state.disabled)
 #product = st.text_input("Product Details:", disabled=st.session_state.disabled)
 name = st.text_input(f"{selected_persona}'s Name:", disabled=st.session_state.disabled)
 task =  st.text_input("Task:" ,disabled=st.session_state.disabled)
 task = task_filter(task)
-objective = "To know why they are not using the app "#st.text_input("Objective of the Task:", disabled=st.session_state.disabled)
+objective = st.text_input("Objective of the Task:", disabled=st.session_state.disabled)
 objective = objective_filter(objective)
+selected_language = st.selectbox("Select a language:", languages)
 #conversation_style = st.text_input("Conversation style of persona:", disabled=st.session_state.disabled)
 fallback_contact = st.text_input("Fallback Human Persona Contact:", disabled=st.session_state.disabled, on_change=disable)
 
@@ -439,7 +451,7 @@ def chat(prompt):
     if "yes" in fact_persona and "yes" in fact_customer:
         persona_resp=persona_resp
     elif "no" in fact_persona or "no" in fact_customer:
-        persona_resp = persona_response_2(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact=" ",organization_details=content,fact_check_persona=fact_persona,fact_check_customer=fact_customer,latest_persona_message=persona_resp,latest_customer_message=prompt,big_five_traits=big_five_traits,authorisation_persona=authorisation_,prompt_hacking_analysis=prompt_hack_result)
+        persona_resp = persona_response_2(assistant_input, "\n".join(conversation), persona, name, organization, task, objective, fallback_contact=" ",organization_details=content,fact_check_persona=fact_persona,fact_check_customer=fact_customer,latest_persona_message=persona_resp,latest_customer_message=prompt,big_five_traits=big_five_traits,authorisation_persona=authorisation_,prompt_hacking_analysis=prompt_hack_result,language=selected_language)
         print("#### persona response with Analysis #####", persona_resp)
         try:
             persona_resp = persona_resp.split("Approach:")[0].strip()
