@@ -434,6 +434,7 @@ def chat(prompt):
     authorisation_=authorisation(persona_resp)
     print("#### Authorisation Persona ###",authorisation_)
     prompt_hack_result=prompt_check(prompt)
+    print("### Prompt Hack Details ###", prompt_hack_result)
     assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
     if "yes" in fact_persona and "yes" in fact_customer:
         persona_resp=persona_resp
