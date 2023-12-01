@@ -103,6 +103,7 @@ total_output_tokens = 0
 conversation_prompt_gpt_4 = """
     Designation: {persona}
     Name: {name}
+    Task: {task}
     Objective: {objective}
     Current Conversation Details:
         {conversation}
@@ -425,26 +426,26 @@ def authorisation(response):
     update_token_counter(num_tokens_from_string(authorization_analysis.format(response=response)),model_version_key)
     return completion.choices[0].message["content"]
 
-def persona_response(assistant_input, conversation, persona, name, objective, fallback_contact,organization_details):
+def persona_response(assistant_input, conversation, persona, name, task, objective, fallback_contact,organization_details):
     model_version_key = 'Superior Model' if st.session_state['model_function'] == chat_completion_gpt_4 else 'Base Model'
     model_function = st.session_state['model_function']
     update_token_counter(num_tokens_from_string(conversation_prompt_gpt_4.format(conversation=conversation,organization_details=organization_details,
         assistant_input=assistant_input, persona=persona, name=name,
-         objective=objective, fallback_contact=fallback_contact)+" Only output the {persona}'s response".format(persona=persona)),model_version_key)
+        task=task, objective=objective, fallback_contact=fallback_contact)+" Only output the {persona}'s response".format(persona=persona)),model_version_key)
     completion = model_function(conversation_prompt_gpt_4.format(conversation=conversation,
         assistant_input=assistant_input, persona=persona, name=name,organization_details=organization_details,
-        objective=objective, fallback_contact=fallback_contact), " Only output the {persona}'s response".format(persona=persona))
+        task=task, objective=objective, fallback_contact=fallback_contact), " Only output the {persona}'s response".format(persona=persona))
     return completion.choices[0].message["content"]
 
-def persona_response_2(assistant_input, conversation, persona, name, objective, fallback_contact, fact_check_persona, latest_persona_message,authorisation_persona,latest_customer_message,prompt_hacking_analysis,language):
+def persona_response_2(assistant_input, conversation, persona, name, task, objective, fallback_contact, fact_check_persona, latest_persona_message,authorisation_persona,latest_customer_message,prompt_hacking_analysis,language):
     model_version_key = 'Superior Model' if st.session_state['model_function'] == chat_completion_gpt_4 else 'Base Model'
     model_function = st.session_state['model_function']
     update_token_counter(num_tokens_from_string(conversation_prompt_gpt_4_with_fact_check.format(conversation=conversation, authorisation_persona=authorisation_persona,prompt_hacking_analysis=prompt_hacking_analysis,language=language,
         assistant_input=assistant_input, persona=persona, name=name,fact_check_persona=fact_check_persona,latest_persona_message=latest_persona_message,latest_customer_message=latest_customer_message,
-       objective=objective, fallback_contact=fallback_contact)+"Only output the best {persona}'s response.".format(persona=persona)),model_version_key)
+        task=task, objective=objective, fallback_contact=fallback_contact)+"Only output the best {persona}'s response.".format(persona=persona)),model_version_key)
     completion = model_function(conversation_prompt_gpt_4_with_fact_check.format(conversation=conversation,authorisation_persona=authorisation_persona,prompt_hacking_analysis=prompt_hacking_analysis,language=language,
         assistant_input=assistant_input, persona=persona, name=name,fact_check_persona=fact_check_persona,latest_persona_message=latest_persona_message,latest_customer_message=latest_customer_message,
-       objective=objective, fallback_contact=fallback_contact), "Only output the best {persona}'s response.".format(persona=persona))
+        task=task, objective=objective, fallback_contact=fallback_contact), "Only output the best {persona}'s response.".format(persona=persona))
     # print(conversation_prompt_gpt_4_with_fact_check.format(conversation=conversation, fact_check_customer=fact_check_customer,authorisation_persona=authorisation_persona,prompt_hacking_analysis=prompt_hacking_analysis,language=language,
     #     assistant_input=assistant_input, persona=persona, name=name,fact_check_persona=fact_check_persona,latest_persona_message=latest_persona_message,latest_customer_message=latest_customer_message,
     #     task=task, objective=objective, fallback_contact=fallback_contact), "Only output the best {persona}'s response, and also tell how you're arriving to this final answer.".format(persona=persona))
@@ -582,9 +583,9 @@ languages = [
 # Define the text input fields
 #organization_details = st.text_area("Organization's Details:", disabled=st.session_state.disabled)
 #product = st.text_input("Product Details:", disabled=st.session_state.disabled)
-name = st.text_input(f"{selected_persona}'s Name:", disabled=st.session_state.disabled)
-#task =  st.text_input("Task or Tasks:" ,disabled=st.session_state.disabled)
-objective = st.text_input("Task or Tasks", disabled=st.session_state.disabled)
+name = "Satya" #st.text_input(f"{selected_persona}'s Name:", disabled=st.session_state.disabled)
+task =  "To reach out to customers "#st.text_input("Task:" ,disabled=st.session_state.disabled)
+objective = "To know why they are not using the app "#st.text_input("Objective of the Task:", disabled=st.session_state.disabled)
 selected_language = st.selectbox("Select a language:", languages,disabled=st.session_state.disabled)
 #conversation_style = st.text_input("Conversation style of persona:", disabled=st.session_state.disabled)
 fallback_contact = st.text_input("Fallback Human Persona Contact:", disabled=st.session_state.disabled, on_change=disable)
@@ -639,11 +640,11 @@ def chat(prompt):
     content, relevance_score = first_result
     facts=fact_check_for_analyzer(prompt,content)
     assistant_input = conversation_analyser_2(objective, "\n".join(conversation),fact_check=facts,persona=persona)
-    print("Analysis:-", assistant_input)
+    print("#### Analysis :- ####", assistant_input)
     update_chat_history(prompt,str(content))
     #assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
     update_token_counter_op(num_tokens_from_string(assistant_input),model_version_key)
-    persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, objective, fallback_contact=" ",organization_details=content)
+    persona_resp = persona_response(assistant_input, "\n".join(conversation), persona, name, task, objective, fallback_contact=" ",organization_details=content)
     update_token_counter_op(num_tokens_from_string(persona_resp),model_version_key)
     #print("#### Customer Response ####",customer_dialogue(prompt))
     print("### original_persona_resp### ", persona_dialogue(persona_resp,persona=persona))
@@ -661,12 +662,13 @@ def chat(prompt):
                 persona_resp=persona_resp
             elif answers[0] or answers[0] == "No":
                 authorisation_=authorisation(persona_resp)
-                #print("#### Authorisation Persona ###",authorisation_)
+     #           print("#### Authorisation Persona ###",authorisation_)
                 update_token_counter_op(num_tokens_from_string(authorisation_),model_version_key)
                 prompt_hack_result=prompt_check(prompt)
-                #print("### Prompt Hack Details ###", prompt_hack_result)
+    #            print("### Prompt Hack Details ###", prompt_hack_result)
                 update_token_counter_op(num_tokens_from_string(prompt_hack_result),model_version_key)
-                persona_resp = persona_response_2(assistant_input, "\n".join(conversation), persona, name, objective, fallback_contact=" ", fact_check_persona=fact_persona,authorisation_persona=authorisation_,latest_persona_message=persona_resp,latest_customer_message=prompt,prompt_hacking_analysis=prompt_hack_result,language="English")
+                update_token_counter_op(num_tokens_from_string(assistant_input),model_version_key)
+                persona_resp = persona_response_2(assistant_input, "\n".join(conversation), persona, name, task, objective, fallback_contact=" ", fact_check_persona=fact_persona,authorisation_persona=authorisation_,latest_persona_message=persona_resp,latest_customer_message=prompt,prompt_hacking_analysis=prompt_hack_result,language="English")
                 update_token_counter_op(num_tokens_from_string(persona_resp),model_version_key)
                 conversation.append(persona_dialogue(persona_resp, persona))
     else:
