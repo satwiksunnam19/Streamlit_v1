@@ -639,6 +639,7 @@ def chat(prompt):
     content, relevance_score = first_result
     facts=fact_check_for_analyzer(prompt,content)
     assistant_input = conversation_analyser_2(objective, "\n".join(conversation),fact_check=facts,persona=persona)
+    print("Analysis:-", assistant_input)
     update_chat_history(prompt,str(content))
     #assistant_input=conversation_analyser(objective, "\n".join(conversation), persona)
     update_token_counter_op(num_tokens_from_string(assistant_input),model_version_key)
@@ -648,11 +649,11 @@ def chat(prompt):
     print("### original_persona_resp### ", persona_dialogue(persona_resp,persona=persona))
     conversation.append(persona_dialogue(persona_resp, persona))
     #conversation.append(persona_dialogue(persona_resp,persona=persona))
-    print("### after appending original persona conversation ###",conversation)
+    #print("### after appending original persona conversation ###",conversation)
     #st.session_state.messages.append({"role": "assistant", "content": persona_dialogue(persona_resp,persona=persona)})
     #print("#### Persona Resp at Begining of Loop ####",persona_resp)
     fact_persona=fact_check_customer(persona_resp,content,prompt)
-    print("### fact check persona ###",fact_persona)
+    #print("### fact check persona ###",fact_persona)
     update_token_counter_op(num_tokens_from_string(fact_persona),model_version_key)
     answers = extract_yes_no(fact_persona)
     if len(answers) >= 1:
@@ -660,10 +661,10 @@ def chat(prompt):
                 persona_resp=persona_resp
             elif answers[0] or answers[0] == "No":
                 authorisation_=authorisation(persona_resp)
-                print("#### Authorisation Persona ###",authorisation_)
+                #print("#### Authorisation Persona ###",authorisation_)
                 update_token_counter_op(num_tokens_from_string(authorisation_),model_version_key)
                 prompt_hack_result=prompt_check(prompt)
-                print("### Prompt Hack Details ###", prompt_hack_result)
+                #print("### Prompt Hack Details ###", prompt_hack_result)
                 update_token_counter_op(num_tokens_from_string(prompt_hack_result),model_version_key)
                 persona_resp = persona_response_2(assistant_input, "\n".join(conversation), persona, name, objective, fallback_contact=" ", fact_check_persona=fact_persona,authorisation_persona=authorisation_,latest_persona_message=persona_resp,latest_customer_message=prompt,prompt_hacking_analysis=prompt_hack_result,language="English")
                 update_token_counter_op(num_tokens_from_string(persona_resp),model_version_key)
