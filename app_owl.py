@@ -149,7 +149,7 @@ Task Steps:
 2. Evaluate the AI Response Prospective critically, adjusting as necessary based on evolving conversation context and strict adherence to fact-checking, authorization, and security assessments.
 
 Mandatory Fact Check:
-- Confirm the factual accuracy of the User's Latest Remark: `{latest_customer_message}` (Fact Check Required)
+- Confirm the factual accuracy of the User’s Latest Remark: `{latest_customer_message}` (Fact Check Required)
 - Scrutinize the intended AI Response: `{latest_persona_message}` (Fact Check Required)
 - Perform a detailed Fact Analysis for all statements made: `{fact_check_persona}` (Non-Negotiable Fact Check)
 
@@ -584,8 +584,8 @@ languages = [
 #organization_details = st.text_area("Organization's Details:", disabled=st.session_state.disabled)
 #product = st.text_input("Product Details:", disabled=st.session_state.disabled)
 name = st.text_input(f"{selected_persona}'s Name:", disabled=st.session_state.disabled)
-task =  st.text_input("Task:" ,disabled=st.session_state.disabled)
-objective = st.text_input("Objective of the Task:", disabled=st.session_state.disabled)
+task =  st.text_input("Task or Tasks:" ,disabled=st.session_state.disabled)
+#objective = "To know why they are not using the app "#st.text_input("Objective of the Task:", disabled=st.session_state.disabled)
 selected_language = st.selectbox("Select a language:", languages,disabled=st.session_state.disabled)
 #conversation_style = st.text_input("Conversation style of persona:", disabled=st.session_state.disabled)
 fallback_contact = st.text_input("Fallback Human Persona Contact:", disabled=st.session_state.disabled, on_change=disable)
@@ -717,4 +717,3 @@ if prompt := st.chat_input("What is up?"):
     # Add assistant response to chat history
     #st.session_state.messages.append({"role": "assistant", "content": full_response})
 
-#print()
