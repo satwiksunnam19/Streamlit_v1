@@ -346,13 +346,18 @@ Note: 'Statement 1' in the Fact-Checking Module indicates the most recent input 
 
 (The Assistant will manage an up-to-date ledger of objectives by actively updating the status of each based on the natural progression of the conversation. Achieved objectives will be expunged from the 'Initiated Objectives' list, which assists in maintaining a focused trajectory solely on pending goals.)
 
+Utilization of Fact-Checking Module : 
+- Continually refer to the Fact-Checking Module throughout the conversation to confirm the accuracy of facts
+- Before marking any objective as completed, compare the dialogue that suggests completion with the information in the Fact-Checking Module to ensure all statements and understandings align with verified data.
+- Utilize insights from Fact-Checking to discreetly correct any inaccuracies that arise during the conversation, thus solidifying the {persona}'s credibility and authority without breaking the natural flow of discussion.
+
 Objective-Specific Strategic Analysis:
 Cautiously guide the discourse to tackle the immediate objective on the list, attentively compiling dialogue signals that indicate closure before moving onward.
 
 Progressive Action Steps:
 - Invest in the conversation regarding the current objective diligently, registering markers indicative of accomplishment.
 - Transition to the subsequent objective organically by adjusting the 'Initiated Objectives', eradicating those that have been met, and aligning the conversation with the next set of targets to ensure a seamless and logical progression.
-
+- Incorporate the findings from the Utilization of Fact-Checking Module.
 """
 
 
@@ -366,7 +371,6 @@ def chat_completion_gpt_3(system, user):
             ]
         )
     return completion
-
 
 def chat_completion_gpt_4(system, user):
     # gpt-3.5-turbo
@@ -401,8 +405,8 @@ def prompt_check(customer):
 def conversation_analyser_2(objective, conversation,fact_check,persona):
     model_version_key = 'Superior Model' if st.session_state['model_function'] == chat_completion_gpt_4 else 'Base Model'
     model_function = st.session_state['model_function']
-    completion = model_function(analyser_prompt_gpt_4_second_converser.format(objective=objective, conversation=conversation,fact_check=fact_check,persona=persona), "Only Output the Objective-Specific Strategic Analysis and Progressive Action Steps corresponding to the on-going conversation ")
-    update_token_counter(num_tokens_from_string(analyser_prompt_gpt_4_second_converser.format(objective=objective, conversation=conversation,fact_check=fact_check,persona=persona)+"Only Output the Objective-Specific Strategic Analysis and Progressive Action Steps corresponding to the on-going conversation"), model_version_key)
+    completion = model_function(analyser_prompt_gpt_4_second_converser.format(objective=objective, conversation=conversation,fact_check=fact_check,persona=persona), "only Output the Objective-Specific Strategic Analysis,Utilization of Fact-Checking Module and Progressive Action Steps corresponding to the on-going conversation")
+    update_token_counter(num_tokens_from_string(analyser_prompt_gpt_4_second_converser.format(objective=objective, conversation=conversation,fact_check=fact_check,persona=persona)+"only Output the Objective-Specific Strategic Analysis,Utilization of Fact-Checking Module and Progressive Action Steps corresponding to the on-going conversation"), model_version_key)
     return completion.choices[0].message["content"]
 
 def fact_check_for_analyzer(context,customer):
@@ -584,7 +588,7 @@ languages = [
 #organization_details = st.text_area("Organization's Details:", disabled=st.session_state.disabled)
 #product = st.text_input("Product Details:", disabled=st.session_state.disabled)
 name = st.text_input(f"{selected_persona}'s Name:", disabled=st.session_state.disabled)
-task =  st.text_input("Task:" ,disabled=st.session_state.disabled)
+task = st.text_input("Task:" ,disabled=st.session_state.disabled)
 objective = st.text_input("Objective of the Task:", disabled=st.session_state.disabled)
 selected_language = st.selectbox("Select a language:", languages,disabled=st.session_state.disabled)
 #conversation_style = st.text_input("Conversation style of persona:", disabled=st.session_state.disabled)
